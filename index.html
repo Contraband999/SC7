@@ -452,12 +452,11 @@ input::placeholder{color:rgba(255,255,255,.22)}
   letter-spacing:.03em;text-transform:uppercase
 }
 .trust-badge.tr-visitor{background:rgba(204,204,204,.1);color:#ccc;border:1px solid rgba(204,204,204,.2)}
-.trust-badge.tr-new{background:rgba(0,120,255,.1);color:#4ca8ff;border:1px solid rgba(0,120,255,.2)}
-.trust-badge.tr-user{background:rgba(42,200,100,.1);color:#2ac864;border:1px solid rgba(42,200,100,.2)}
-.trust-badge.tr-known{background:rgba(255,120,0,.1);color:#ff9933;border:1px solid rgba(255,120,0,.2)}
-.trust-badge.tr-trusted{background:rgba(130,80,230,.1);color:#a06aff;border:1px solid rgba(130,80,230,.2)}
-.trust-badge.tr-veteran{background:rgba(130,80,230,.15);color:#c49aff;border:1px solid rgba(130,80,230,.3)}
-.trust-badge.tr-legend{background:rgba(255,215,0,.1);color:#ffd700;border:1px solid rgba(255,215,0,.25)}
+.trust-badge.tr-new{background:rgba(44,130,201,.1);color:#2c82c9;border:1px solid rgba(44,130,201,.25)}
+.trust-badge.tr-user{background:rgba(43,181,96,.1);color:#2bb560;border:1px solid rgba(43,181,96,.25)}
+.trust-badge.tr-known{background:rgba(226,135,67,.1);color:#e28743;border:1px solid rgba(226,135,67,.25)}
+.trust-badge.tr-trusted{background:rgba(130,80,230,.1);color:#a06aff;border:1px solid rgba(130,80,230,.25)}
+.trust-badge.tr-legend{background:rgba(130,80,230,.15);color:#c49aff;border:1px solid rgba(130,80,230,.3)}
 
 /* World / private chips */
 .world-chip{
@@ -900,7 +899,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.2.6</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.2.7</div>
     </div>
 
     <!-- Credential form -->
@@ -1016,7 +1015,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.2.6</span>
+        <span class="ver-tag">v1.2.7</span>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="viewToggle" title="Compact view">▤</button>
         <button class="btn-sm" id="bgTrackBtn" title="Keep tracking my friends' activity after I close this tab">Background: Off</button>
@@ -1058,7 +1057,7 @@ input.shake{animation:quake .25s ease 2}
       <div class="empty"><div class="empty-ic">&#9701; &#9700; &#9701;</div><div class="empty-txt">Loading friends…</div></div>
     </div>
 
-    <!-- [v1.2.6] Contact Operator -->
+    <!-- [v1.2.7] Contact Operator -->
     <div id="contactPanel" style="margin:16px 0;padding:12px 14px;background:var(--glass);border-radius:12px;border:1px solid var(--border)">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;cursor:pointer" id="contactToggleHead">
         <span style="font-size:.85rem">📩</span>
@@ -1083,7 +1082,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.2.6</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.2.7</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1091,7 +1090,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.2.6<br>
+      SC7 Activity Logger &bull; v1.2.7<br>
       Built for VRChat companion tracking
       <div class="puro-brand">
         <div class="puro-logo">P</div>
@@ -1107,7 +1106,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.2.6</span>
+        <span class="ver-tag">v1.2.7</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1516,14 +1515,15 @@ function statusLabel(f){
 // [CHANGE] Trust rank detection
 function trustRank(f){
   var tags = f.tags || [];
-  if(tags.indexOf('system_legend')>=0) return {cls:'tr-legend',label:'Legend'};
-  if(tags.indexOf('system_trust_legend')>=0) return {cls:'tr-legend',label:'Legend'};
-  if(tags.indexOf('system_trust_veteran')>=0) return {cls:'tr-veteran',label:'Veteran'};
+  if(tags.indexOf('system_legend')>=0) return {cls:'tr-legend',label:'Trusted'};
+  if(tags.indexOf('system_trust_legend')>=0) return {cls:'tr-legend',label:'Trusted'};
+  if(tags.indexOf('system_trust_veteran')>=0) return {cls:'tr-trusted',label:'Trusted'};
   if(tags.indexOf('system_trust_trusted')>=0) return {cls:'tr-trusted',label:'Trusted'};
   if(tags.indexOf('system_trust_known')>=0) return {cls:'tr-known',label:'Known'};
-  if(tags.indexOf('system_trust_basic')>=0) return {cls:'tr-user',label:'User'};
   if(tags.indexOf('system_trust_intermediate')>=0) return {cls:'tr-known',label:'Known'};
-  return {cls:'tr-new',label:'New'};
+  if(tags.indexOf('system_trust_basic')>=0) return {cls:'tr-user',label:'User'};
+  if(tags.indexOf('system_probable_troll')>=0) return {cls:'tr-new',label:'Visitor'};
+  return {cls:'tr-new',label:'New User'};
 }
 
 // [CHANGE] Platform detection
@@ -1805,7 +1805,7 @@ function fbGetBroadcasts(){
   return fetch(fbUrl('sc7/broadcasts')).then(function(r){ return r.json(); }).catch(function(){ return {}; });
 }
 
-// ══ [v1.2.6] USER-TO-OPERATOR CONTACT ══
+// ══ [v1.2.7] USER-TO-OPERATOR CONTACT ══
 function fbSendContact(username, subject, msg){
   var payload = { username: username, subject: subject, text: msg, ts: new Date().toISOString(), read: false };
   return fetch(fbUrl('sc7/contact'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -1817,7 +1817,7 @@ function fbDeleteContact(key){
   return fetch(fbUrl('sc7/contact/'+encodeURIComponent(key)), {method:'DELETE'});
 }
 
-// ══ [v1.2.6] FRIEND NOTES ══
+// ══ [v1.2.7] FRIEND NOTES ══
 function fbSaveFriendNote(friendId, note){
   return fetch(fbUrl('sc7/notes/'+encodeURIComponent(friendId)), {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:note,ts:new Date().toISOString()})});
 }
@@ -2004,7 +2004,7 @@ function renderFriends(){
     return Math.min(lv, 5);
   }
 
-  // [v1.2.6] Group separator logic
+  // [v1.2.7] Group separator logic
   var hasFavs = arr.some(function(f){ return _favorites[f.id]; });
   var favSectionDone = false;
 
@@ -2022,7 +2022,7 @@ function renderFriends(){
     var aPercent = Math.round(aLv/5*100);
     var hasNote = _notesCache[f.id] && _notesCache[f.id].text;
 
-    // [v1.2.6] Group separator headers
+    // [v1.2.7] Group separator headers
     var separator = '';
     if(hasFavs && _filter!=='favorites'){
       if(idx===0 && isFav) separator = '<div style="font-size:.5rem;font-weight:800;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;padding:8px 4px 4px;display:flex;align-items:center;gap:6px"><span>★</span> Favorites</div>';
@@ -3184,7 +3184,7 @@ function checkUserMessages(){
   }).catch(function(){});
 }
 
-// ══ [v1.2.6] SAVE FRIEND NOTE ══
+// ══ [v1.2.7] SAVE FRIEND NOTE ══
 document.getElementById('friendsList').addEventListener('click', function(e){
   var noteBtn = e.target.closest('.save-note-btn');
   if(noteBtn){
@@ -3274,7 +3274,7 @@ function showFullProfile(u){
   document.body.insertAdjacentHTML('beforeend', html);
 }
 
-// ══ [v1.2.6] CONTACT OPERATOR (USER SIDE) ══
+// ══ [v1.2.7] CONTACT OPERATOR (USER SIDE) ══
 (function(){
   var head = document.getElementById('contactToggleHead');
   var form = document.getElementById('contactForm');
@@ -3303,7 +3303,7 @@ function showFullProfile(u){
   });
 })();
 
-// ══ [v1.2.6] CONTACT INBOX (OPERATOR SIDE) ══
+// ══ [v1.2.7] CONTACT INBOX (OPERATOR SIDE) ══
 function loadOpContacts(){
   var el = document.getElementById('opContactList');
   if(!el) return;
@@ -3357,7 +3357,7 @@ function loadOpContacts(){
   });
 })();
 
-// ══ [v1.2.6] FRIEND NOTES ══
+// ══ [v1.2.7] FRIEND NOTES ══
 var _notesCache = {};
 function loadFriendNotes(){
   fbGetFriendNotes().then(function(data){
@@ -3365,7 +3365,7 @@ function loadFriendNotes(){
   }).catch(function(){});
 }
 
-// ══ [v1.2.6] LAST SEEN TRACKING ══
+// ══ [v1.2.7] LAST SEEN TRACKING ══
 function updateLastSeen(){
   _friends.forEach(function(f){
     if(isOnline(f)){
