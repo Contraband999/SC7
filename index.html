@@ -592,7 +592,7 @@ input.shake{animation:quake .25s ease 2}
       <div class="bar-logo">SC7</div>
       <div class="bar-user" id="barUser"></div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.0.4</span>
+        <span class="ver-tag">v1.0.5</span>
         <button class="btn-sm" id="refreshBtn" title="Refresh">&#8635;</button>
         <button class="btn-sm danger" id="signOutBtn">Sign out</button>
       </div>
@@ -632,7 +632,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.0.4</span>
+        <span class="ver-tag">v1.0.5</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -677,7 +677,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.0.4';
+var SC7_VERSION = '1.0.5';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 function fbUrl(p){ return FIREBASE_BASE + '/' + p + '.json'; }
@@ -781,7 +781,11 @@ function rateLimitMsg(retryAfter){
 }
 
 function apiLogin(u,p){
-  var creds = btoa(encodeURIComponent(u)+':'+encodeURIComponent(p));
+  // Basic Auth must carry the raw "username:password" bytes, not a URL-encoded
+  // version — encodeURIComponent would turn "@" into "%40" etc. and corrupt
+  // any credential with special characters. unescape(encodeURIComponent(...))
+  // is the standard trick for base64-safe UTF-8 encoding in the browser.
+  var creds = btoa(unescape(encodeURIComponent(u+':'+p)));
   return vrcFetch('GET','/auth/user',null,{'Authorization':'Basic '+creds});
 }
 function apiVerify2FaTotp(c){ return vrcFetch('POST','/auth/twofactorauth/totp/verify',{code:c}); }
