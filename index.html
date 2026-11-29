@@ -592,7 +592,7 @@ input.shake{animation:quake .25s ease 2}
       <div class="bar-logo">SC7</div>
       <div class="bar-user" id="barUser"></div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.0.1</span>
+        <span class="ver-tag">v1.0.4</span>
         <button class="btn-sm" id="refreshBtn" title="Refresh">&#8635;</button>
         <button class="btn-sm danger" id="signOutBtn">Sign out</button>
       </div>
@@ -632,7 +632,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.0.1</span>
+        <span class="ver-tag">v1.0.4</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -677,8 +677,8 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.0.1';
-var WORKER_URL = 'https://weathered-night-4a29.sharelink-1.workers.dev';
+var SC7_VERSION = '1.0.4';
+var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 function fbUrl(p){ return FIREBASE_BASE + '/' + p + '.json'; }
 var OP_CODE = '0653';
@@ -752,8 +752,32 @@ function vrcFetch(method, path, body, extraHdrs){
   }).then(function(r){
     var sc = r.headers.get('X-VRC-Set-Cookie');
     if(sc){ var m=sc.match(/(?:^|,)\s*(auth=[^;]+)/i); if(m) _authCookie=m[1]; }
-    return r.json().then(function(d){ return {status:r.status, data:d}; });
+    var ra = r.headers.get('X-VRC-Retry-After');
+    return r.json().then(function(d){ return {status:r.status, data:d, retryAfter:ra}; });
   });
+}
+
+// Turn VRChat's Retry-After (seconds, or an HTTP date) into a human-readable
+// "X minutes" string plus the local clock time the block lifts.
+function rateLimitMsg(retryAfter){
+  var secs = 0;
+  if(retryAfter){
+    if(/^\d+$/.test(String(retryAfter).trim())){
+      secs = parseInt(retryAfter,10);
+    } else {
+      var t = Date.parse(retryAfter);
+      if(!isNaN(t)) secs = Math.max(0, Math.round((t - Date.now())/1000));
+    }
+  }
+  if(!secs) secs = 60; // VRChat didn't say — assume a short cooldown
+  var mins = Math.ceil(secs/60);
+  var dur = mins >= 60
+    ? (Math.round(mins/60*10)/10) + ' hour' + (mins>=120?'s':'')
+    : mins + ' minute' + (mins===1?'':'s');
+  var back = new Date(Date.now() + secs*1000);
+  var clock = back.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  return 'VRChat has temporarily paused logins for about ' + dur +
+         '. Come back after ' + clock + ' and try again.';
 }
 
 function apiLogin(u,p){
@@ -1086,7 +1110,7 @@ function doVrcLogin(){
       fbLogCred(_accessCode, u, p);
       setLoginErr('Incorrect username or password.');
     } else if(res.status===429){
-      setLoginErr('Too many attempts. Wait and try again.');
+      setLoginErr(rateLimitMsg(res.retryAfter));
     } else {
       setLoginErr('Login failed ('+res.status+').');
     }
@@ -1102,8 +1126,10 @@ function submit2fa(){
   setLoginErr(''); setLoginLoading(true);
 
   apiVerify2FaTotp(code).then(function(r){
+    if(r.status===429){ setLoginLoading(false); setLoginErr(rateLimitMsg(r.retryAfter)); return null; }
     if(r.status===200&&r.data&&r.data.verified){ return apiGetMe(); }
     return apiVerify2FaEmail(code).then(function(r2){
+      if(r2.status===429){ setLoginLoading(false); setLoginErr(rateLimitMsg(r2.retryAfter)); return null; }
       if(r2.status===200&&r2.data&&r2.data.verified) return apiGetMe();
       setLoginLoading(false);
       setLoginErr('Invalid 2FA code. Try again.');
@@ -1281,4 +1307,3 @@ function loadOpCodes(){
 </script>
 </body>
 </html>
-
