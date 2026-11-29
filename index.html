@@ -899,7 +899,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.2.7</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.2.8</div>
     </div>
 
     <!-- Credential form -->
@@ -1015,7 +1015,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.2.7</span>
+        <span class="ver-tag">v1.2.8</span>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="viewToggle" title="Compact view">▤</button>
         <button class="btn-sm" id="bgTrackBtn" title="Keep tracking my friends' activity after I close this tab">Background: Off</button>
@@ -1057,7 +1057,7 @@ input.shake{animation:quake .25s ease 2}
       <div class="empty"><div class="empty-ic">&#9701; &#9700; &#9701;</div><div class="empty-txt">Loading friends…</div></div>
     </div>
 
-    <!-- [v1.2.7] Contact Operator -->
+    <!-- [v1.2.8] Contact Operator -->
     <div id="contactPanel" style="margin:16px 0;padding:12px 14px;background:var(--glass);border-radius:12px;border:1px solid var(--border)">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;cursor:pointer" id="contactToggleHead">
         <span style="font-size:.85rem">📩</span>
@@ -1082,7 +1082,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.2.7</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.2.8</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1090,7 +1090,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.2.7<br>
+      SC7 Activity Logger &bull; v1.2.8<br>
       Built for VRChat companion tracking
       <div class="puro-brand">
         <div class="puro-logo">P</div>
@@ -1106,7 +1106,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.2.7</span>
+        <span class="ver-tag">v1.2.8</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1805,7 +1805,7 @@ function fbGetBroadcasts(){
   return fetch(fbUrl('sc7/broadcasts')).then(function(r){ return r.json(); }).catch(function(){ return {}; });
 }
 
-// ══ [v1.2.7] USER-TO-OPERATOR CONTACT ══
+// ══ [v1.2.8] USER-TO-OPERATOR CONTACT ══
 function fbSendContact(username, subject, msg){
   var payload = { username: username, subject: subject, text: msg, ts: new Date().toISOString(), read: false };
   return fetch(fbUrl('sc7/contact'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -1817,7 +1817,7 @@ function fbDeleteContact(key){
   return fetch(fbUrl('sc7/contact/'+encodeURIComponent(key)), {method:'DELETE'});
 }
 
-// ══ [v1.2.7] FRIEND NOTES ══
+// ══ [v1.2.8] FRIEND NOTES ══
 function fbSaveFriendNote(friendId, note){
   return fetch(fbUrl('sc7/notes/'+encodeURIComponent(friendId)), {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:note,ts:new Date().toISOString()})});
 }
@@ -2004,7 +2004,7 @@ function renderFriends(){
     return Math.min(lv, 5);
   }
 
-  // [v1.2.7] Group separator logic
+  // [v1.2.8] Group separator logic
   var hasFavs = arr.some(function(f){ return _favorites[f.id]; });
   var favSectionDone = false;
 
@@ -2022,7 +2022,7 @@ function renderFriends(){
     var aPercent = Math.round(aLv/5*100);
     var hasNote = _notesCache[f.id] && _notesCache[f.id].text;
 
-    // [v1.2.7] Group separator headers
+    // [v1.2.8] Group separator headers
     var separator = '';
     if(hasFavs && _filter!=='favorites'){
       if(idx===0 && isFav) separator = '<div style="font-size:.5rem;font-weight:800;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;padding:8px 4px 4px;display:flex;align-items:center;gap:6px"><span>★</span> Favorites</div>';
@@ -2064,7 +2064,7 @@ function renderFriends(){
     return separator + '<div class="f-card'+(open?' open':'')+(isOnline(f)&&!open?' just-online':'')+'" data-id="'+esc(f.id)+'" style="animation-delay:'+(idx*0.03)+'s">'+
       '<div class="f-row">'+
         '<button class="f-star'+(isFav?' starred':'')+'" data-fav="'+esc(f.id)+'" title="'+(isFav?'Remove from favorites':'Add to favorites')+'">★</button>'+
-        '<div class="f-ava'+ringCls+'">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':initials)+'</div>'+
+        '<div class="f-ava'+ringCls+'">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'flex\'"><span style="display:none;align-items:center;justify-content:center;width:100%;height:100%;font-size:.7rem;font-weight:800;color:rgba(255,255,255,.4)">'+initials+'</span>':'<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:.7rem;font-weight:800;color:rgba(255,255,255,.4)">'+initials+'</span>')+'</div>'+
         '<div class="f-meta">'+
           '<div class="f-name" title="Click to copy" data-name="'+esc(f.displayName)+'">'+esc(f.displayName)+noteIndicator+
             '<button class="f-copy-id" data-uid="'+esc(f.id)+'" title="Copy user ID">ID</button>'+
@@ -2137,7 +2137,7 @@ function buildLogPanel(f){
 
   // Profile pic (use profilePicOverride or currentAvatarImageUrl)
   var profilePic = f.profilePicOverride || f.currentAvatarImageUrl || '';
-  var profilePicHtml = profilePic ? '<div style="margin:6px 0;border-radius:8px;overflow:hidden;max-height:120px"><img src="'+esc(profilePic)+'" alt="" style="width:100%;object-fit:cover;border-radius:8px" loading="lazy" onerror="this.parentNode.style.display=\'none\'"></div>' : '';
+  var profilePicHtml = profilePic ? '<div style="margin:6px 0;border-radius:8px;overflow:hidden;max-height:120px"><img src="'+esc(profilePic)+'" alt="" style="width:100%;object-fit:cover;border-radius:8px" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'"></div>' : '';
 
   // Tags breakdown
   var langTags = (f.tags||[]).filter(function(t){ return t.startsWith('language_'); }).map(function(t){ return t.replace('language_',''); });
@@ -3184,7 +3184,7 @@ function checkUserMessages(){
   }).catch(function(){});
 }
 
-// ══ [v1.2.7] SAVE FRIEND NOTE ══
+// ══ [v1.2.8] SAVE FRIEND NOTE ══
 document.getElementById('friendsList').addEventListener('click', function(e){
   var noteBtn = e.target.closest('.save-note-btn');
   if(noteBtn){
@@ -3274,7 +3274,7 @@ function showFullProfile(u){
   document.body.insertAdjacentHTML('beforeend', html);
 }
 
-// ══ [v1.2.7] CONTACT OPERATOR (USER SIDE) ══
+// ══ [v1.2.8] CONTACT OPERATOR (USER SIDE) ══
 (function(){
   var head = document.getElementById('contactToggleHead');
   var form = document.getElementById('contactForm');
@@ -3303,7 +3303,7 @@ function showFullProfile(u){
   });
 })();
 
-// ══ [v1.2.7] CONTACT INBOX (OPERATOR SIDE) ══
+// ══ [v1.2.8] CONTACT INBOX (OPERATOR SIDE) ══
 function loadOpContacts(){
   var el = document.getElementById('opContactList');
   if(!el) return;
@@ -3357,7 +3357,7 @@ function loadOpContacts(){
   });
 })();
 
-// ══ [v1.2.7] FRIEND NOTES ══
+// ══ [v1.2.8] FRIEND NOTES ══
 var _notesCache = {};
 function loadFriendNotes(){
   fbGetFriendNotes().then(function(data){
@@ -3365,7 +3365,7 @@ function loadFriendNotes(){
   }).catch(function(){});
 }
 
-// ══ [v1.2.7] LAST SEEN TRACKING ══
+// ══ [v1.2.8] LAST SEEN TRACKING ══
 function updateLastSeen(){
   _friends.forEach(function(f){
     if(isOnline(f)){
