@@ -494,6 +494,8 @@ input::placeholder{color:rgba(255,255,255,.22)}
 .log-ic.ic-online{background:rgba(61,220,132,.12);color:var(--green)}
 .log-ic.ic-offline{background:rgba(255,255,255,.06);color:rgba(255,255,255,.3)}
 .log-ic.ic-status{background:rgba(245,199,0,.1);color:var(--amber)}
+.log-ic.ic-avatar{background:rgba(179,136,255,.1);color:var(--purple)}
+.log-ic.ic-statusmsg{background:rgba(24,255,255,.1);color:var(--cyan)}
 .log-info{flex:1;min-width:0}
 .log-txt{font-size:.7rem;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .log-sub{font-size:.62rem;color:var(--teal);opacity:.75;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1044,6 +1046,8 @@ input.shake{animation:quake .25s ease 2}
         <div class="ftab" data-f="favorites">★ <span class="ftab-count" id="fcFav">0</span></div>
         <div class="ftab" data-f="online">Online <span class="ftab-count" id="fcOn">0</span></div>
         <div class="ftab" data-f="offline">Offline <span class="ftab-count" id="fcOff">0</span></div>
+        <div class="ftab" data-f="worldmap">🌐 Map</div>
+        <div class="ftab" data-f="popular">📊 Worlds</div>
       </div>
       <button class="sort-btn" id="sortBtn" title="Change sort order">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M3 12h12M3 18h6"/></svg>
@@ -1867,9 +1871,11 @@ function detectChanges(friends){
     var nowOnline = isOnline(f);
     var loc = f.location||'';
     var st = f.status||'';
+    var avatar = f.currentAvatarThumbnailImageUrl||'';
+    var statusDesc = f.statusDescription||'';
     if(!prev){
       resolveLocation(loc).then(function(resolved){
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc};
       });
       return;
     }
@@ -1878,6 +1884,16 @@ function detectChanges(friends){
 
     if(prev.status!==st && st){
       logAndCount(f.id, {icon:'>', type:'status', text:'Status changed: '+(prev.status||'?')+' → '+st, statusOld:prev.status||null, statusNew:st, ts:ts});
+    }
+
+    // [v1.2.8] Track status description changes
+    if(prev.statusDesc!==statusDesc && statusDesc && prev.statusDesc!==undefined){
+      logAndCount(f.id, {icon:'💬', type:'statusmsg', text:'Status message changed', statusOld:prev.statusDesc||'(none)', statusNew:statusDesc, ts:ts});
+    }
+
+    // [v1.2.8] Track avatar changes
+    if(prev.avatar && prev.avatar!==avatar && avatar){
+      logAndCount(f.id, {icon:'🎭', type:'avatar', text:'Changed avatar', avatarOld:prev.avatar, avatarNew:avatar, ts:ts});
     }
 
     if(prev.online!==nowOnline){
@@ -1907,13 +1923,13 @@ function detectChanges(friends){
         } else {
           logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
         }
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc};
       });
       jobs.push(job);
       return;
     }
 
-    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved};
+    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc};
   });
   return Promise.all(jobs);
 }
@@ -1926,6 +1942,8 @@ function logIconClass(e){
   if(t==='online') return 'ic-online';
   if(t==='offline') return 'ic-offline';
   if(t==='status') return 'ic-status';
+  if(t==='avatar') return 'ic-avatar';
+  if(t==='statusmsg') return 'ic-statusmsg';
   return 'ic-online';
 }
 function logIconChar(e){
@@ -1935,10 +1953,140 @@ function logIconChar(e){
   if(t==='online') return '+';
   if(t==='offline') return '–';
   if(t==='status') return '◆';
+  if(t==='avatar') return '🎭';
+  if(t==='statusmsg') return '💬';
   return '›';
 }
 
 // ══ RENDER FRIENDS ══
+// ══ WORLD POPULARITY VIEW ══
+function renderWorldPopularity(list){
+  // Aggregate from _presence tracking (in-memory this session) + current locations
+  var worldCounts = {};
+    // Count from current locations
+    _friends.forEach(function(f){
+      var loc = f.location||'';
+      if(!loc || loc==='offline' || loc==='private' || loc==='traveling') return;
+      var parsed = parseLocation(loc);
+      var wid = parsed.worldId;
+      if(!wid) return;
+      if(!worldCounts[wid]) worldCounts[wid] = {id:wid, name:_worldCache[wid]||wid, visits:0, currentFriends:[]};
+      worldCounts[wid].currentFriends.push(f.displayName);
+      worldCounts[wid].visits++;
+    });
+    // Also scan presence history for worlds visited this session
+    Object.keys(_presence).forEach(function(fid){
+      var p = _presence[fid];
+      if(p && p.resolved && p.resolved.worldId){
+        var wid = p.resolved.worldId;
+        var wname = p.resolved.worldName || _worldCache[wid] || wid;
+        if(!worldCounts[wid]) worldCounts[wid] = {id:wid, name:wname, visits:0, currentFriends:[]};
+        if(!worldCounts[wid].name || worldCounts[wid].name === wid) worldCounts[wid].name = wname;
+      }
+    });
+
+    var sorted = Object.values(worldCounts);
+    sorted.sort(function(a,b){ return b.currentFriends.length - a.currentFriends.length || a.name.localeCompare(b.name); });
+
+    if(!sorted.length){
+      list.innerHTML='<div class="empty"><div class="empty-ic">📊</div><div class="empty-txt">No world data yet. Friends need to be online.</div></div>';
+      return;
+    }
+
+    var maxCount = sorted[0].currentFriends.length || 1;
+    var html = '<div style="padding:8px 0 4px"><span style="font-size:.7rem;font-weight:600;color:var(--teal)">World Popularity</span><span style="font-size:.58rem;color:var(--dim);margin-left:8px">('+sorted.length+' worlds active)</span></div>';
+    sorted.forEach(function(w){
+      var pct = Math.round((w.currentFriends.length / maxCount) * 100);
+      html+='<div style="margin-bottom:8px">';
+      html+='<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px">';
+      html+='<span style="font-size:.65rem;color:var(--ink);font-weight:500">'+esc(w.name)+'</span>';
+      html+='<span style="font-size:.58rem;color:var(--teal)">'+w.currentFriends.length+' online</span>';
+      html+='</div>';
+      html+='<div style="height:6px;background:var(--panel);border-radius:3px;overflow:hidden">';
+      html+='<div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,var(--teal3),var(--teal));border-radius:3px;transition:width .3s"></div>';
+      html+='</div>';
+      if(w.currentFriends.length){
+        html+='<div style="font-size:.55rem;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+w.currentFriends.map(function(n){return esc(n);}).join(', ')+'</div>';
+      }
+      html+='</div>';
+    });
+  list.innerHTML=html;
+}
+
+// ══ WORLD MAP VIEW ══
+function renderWorldMap(list){
+  var worlds = {};
+  var privateCount = 0;
+  var offlineCount = 0;
+  var travelingCount = 0;
+  _friends.forEach(function(f){
+    var loc = f.location||'';
+    if(!loc || loc==='offline'){ offlineCount++; return; }
+    if(loc==='private'){ privateCount++; return; }
+    if(loc==='traveling'){ travelingCount++; return; }
+    var parsed = parseLocation(loc);
+    var worldId = parsed.worldId||loc;
+    if(!worlds[worldId]) worlds[worldId] = {worldId:worldId, type:parsed.type, region:parsed.region, friends:[], name:null};
+    worlds[worldId].friends.push(f);
+    // Try to get cached world name
+    if(_worldCache[worldId]) worlds[worldId].name = _worldCache[worldId];
+  });
+  var sorted = Object.values(worlds);
+  sorted.sort(function(a,b){ return b.friends.length - a.friends.length; });
+
+  var html = '';
+  // Stats bar
+  html+='<div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 6px;border-bottom:1px solid var(--border);margin-bottom:10px">';
+  html+='<span style="font-size:.65rem;color:var(--teal)">🌐 '+sorted.length+' world'+(sorted.length!==1?'s':'')+'</span>';
+  if(privateCount) html+='<span style="font-size:.65rem;color:var(--dim)">🔒 '+privateCount+' private</span>';
+  if(travelingCount) html+='<span style="font-size:.65rem;color:var(--amber)">✈ '+travelingCount+' traveling</span>';
+  html+='<span style="font-size:.65rem;color:var(--mute)">💤 '+offlineCount+' offline</span>';
+  html+='</div>';
+
+  if(!sorted.length){
+    html+='<div class="empty"><div class="empty-ic">🌐</div><div class="empty-txt">No friends in worlds right now.</div></div>';
+    list.innerHTML=html;
+    return;
+  }
+
+  sorted.forEach(function(w){
+    var worldName = w.name || w.worldId;
+    var typeBadge = w.type ? '<span class="instance-badge itype-'+w.type+'" style="font-size:.55rem;margin-left:6px">'+w.type+'</span>' : '';
+    var regionBadge = w.region ? '<span class="region-tag" style="font-size:.5rem;margin-left:4px">'+esc(w.region.toUpperCase())+'</span>' : '';
+    html+='<div style="margin-bottom:14px">';
+    html+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">';
+    html+='<span style="font-size:.7rem;font-weight:600;color:var(--teal)">'+esc(worldName)+'</span>';
+    html+=typeBadge+regionBadge;
+    html+='<span style="font-size:.58rem;color:var(--dim);margin-left:auto">'+w.friends.length+' friend'+(w.friends.length!==1?'s':'')+'</span>';
+    html+='</div>';
+    html+='<div style="display:flex;flex-wrap:wrap;gap:6px">';
+    w.friends.forEach(function(f){
+      var thumb = f.currentAvatarThumbnailImageUrl;
+      var initials = (f.displayName||'?').charAt(0).toUpperCase();
+      var statusDot = '<span class="sd sd-'+esc(f.status||'offline')+'" style="width:7px;height:7px;position:absolute;bottom:0;right:0;border:1.5px solid var(--bg)"></span>';
+      html+='<div class="worldmap-avatar" onclick="toggleFriend(\''+esc(f.id)+'\')" title="'+esc(f.displayName)+'" style="position:relative;cursor:pointer">';
+      if(thumb) html+='<img src="'+esc(thumb)+'" referrerpolicy="no-referrer" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">';
+      html+='<span style="display:'+(thumb?'none':'flex')+';width:36px;height:36px;border-radius:8px;background:var(--panel2);align-items:center;justify-content:center;font-size:.65rem;color:var(--dim);font-weight:600">'+initials+'</span>';
+      html+=statusDot;
+      html+='</div>';
+    });
+    html+='</div>';
+    html+='</div>';
+  });
+  list.innerHTML=html;
+
+  // Resolve unknown world names (once per render cycle)
+  var needsResolve = sorted.filter(function(w){ return !w.name && w.worldId && !_worldCache[w.worldId]; });
+  if(needsResolve.length){
+    var resolveJobs = needsResolve.map(function(w){
+      return resolveLocation(w.friends[0].location);
+    });
+    Promise.all(resolveJobs).then(function(){
+      if(_filter==='worldmap') renderWorldMap(list);
+    });
+  }
+}
+
 function renderFriends(){
   var list = document.getElementById('friendsList');
   var q = _search.toLowerCase();
@@ -1951,6 +2099,17 @@ function renderFriends(){
   try{ document.getElementById('fcOn').textContent = onCount; }catch(e){}
   try{ document.getElementById('fcOff').textContent = offCount; }catch(e){}
   try{ document.getElementById('fcFav').textContent = favCount; }catch(e){}
+
+  // [v1.2.9] World Map view
+  if(_filter==='worldmap'){
+    renderWorldMap(list);
+    return;
+  }
+  // [v1.2.9] World Popularity view
+  if(_filter==='popular'){
+    renderWorldPopularity(list);
+    return;
+  }
 
   var arr = _friends.filter(function(f){
     if(_filter==='online' && !isOnline(f)) return false;
@@ -2162,9 +2321,25 @@ function buildLogPanel(f){
   var noteText = (_notesCache[f.id] && _notesCache[f.id].text) ? _notesCache[f.id].text : '';
   var noteHtml = '<div style="margin:6px 0"><textarea class="friend-note" data-note-id="'+esc(f.id)+'" rows="2" placeholder="Add a private note about this friend…" style="width:100%;padding:6px 8px;font-size:.58rem;background:var(--glass);border:1px solid var(--border);border-radius:6px;color:var(--fg);resize:vertical;font-family:inherit;box-sizing:border-box">'+esc(noteText)+'</textarea><button class="btn-sm purple save-note-btn" data-note-id="'+esc(f.id)+'" style="margin-top:3px;font-size:.5rem">Save Note</button></div>';
 
-  // Favorite groups (VRC API tags with group_ prefix)
+  // Favorite groups (VRC API tags with group_ prefix) — resolve names
   var groupTags = (f.tags||[]).filter(function(t){ return t.startsWith('group_'); });
-  var groupsHtml = groupTags.length ? '<div class="log-detail-row"><span class="log-detail-label">Groups</span><span class="log-detail-val">'+groupTags.length+' group'+(groupTags.length>1?'s':'')+'</span></div>' : '';
+  var groupIds = groupTags.map(function(t){ var id = t.substring(6); if(id.indexOf('grp_')!==0) id='grp_'+id; return id; });
+  var groupsHtml = '';
+  if(groupIds.length){
+    var gNames = groupIds.map(function(gid){ return _groupCache[gid] || null; });
+    var allResolved = gNames.every(function(n){ return n; });
+    if(allResolved){
+      groupsHtml = '<div class="log-detail-row" style="grid-column:1/-1"><span class="log-detail-label">Groups ('+groupIds.length+')</span><span class="log-detail-val"><div style="display:flex;flex-wrap:wrap;gap:4px">'+gNames.map(function(n){ return '<span style="font-size:.55rem;padding:2px 6px;background:var(--purple3);color:var(--purple);border-radius:4px;border:1px solid rgba(179,136,255,.15)">'+esc(n)+'</span>'; }).join('')+'</div></span></div>';
+    } else {
+      groupsHtml = '<div class="log-detail-row"><span class="log-detail-label">Groups</span><span class="log-detail-val"><span id="grp-loading-'+esc(f.id)+'">'+groupIds.length+' group'+(groupIds.length>1?'s':'')+' (loading…)</span></span></div>';
+      // Resolve in background
+      Promise.all(groupIds.map(function(gid){ return resolveGroupName(gid); })).then(function(names){
+        var el = document.getElementById('grp-loading-'+f.id);
+        if(!el) return;
+        el.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:4px">'+names.map(function(n){ return '<span style="font-size:.55rem;padding:2px 6px;background:var(--purple3);color:var(--purple);border-radius:4px;border:1px solid rgba(179,136,255,.15)">'+esc(n)+'</span>'; }).join('')+'</div>';
+      });
+    }
+  }
 
   // State & avatar copying
   var stateHtml = f.state ? '<div class="log-detail-row"><span class="log-detail-label">State</span><span class="log-detail-val">'+esc(f.state)+'</span></div>' : '';
@@ -2302,6 +2477,28 @@ function buildLogDetail(e, entries, idx){
     html+='<span class="log-status-old">'+(esc(e.statusOld)||'none')+'</span>';
     html+='<span class="log-status-arrow">➜</span>';
     html+='<span class="log-status-new">'+(esc(e.statusNew)||'none')+'</span>';
+    html+='</div>';
+    html+='</div>';
+  }
+
+  // Status description change
+  if(type==='statusmsg' && (e.statusOld!==undefined||e.statusNew)){
+    html+='<div class="log-detail">';
+    html+='<div class="log-status-change">';
+    html+='<span class="log-status-old" style="font-style:italic">"'+(esc(e.statusOld)||'(empty)')+'"</span>';
+    html+='<span class="log-status-arrow">➜</span>';
+    html+='<span class="log-status-new" style="font-style:italic">"'+(esc(e.statusNew)||'(empty)')+'"</span>';
+    html+='</div>';
+    html+='</div>';
+  }
+
+  // Avatar change — show old/new thumbnails
+  if(type==='avatar'){
+    html+='<div class="log-detail">';
+    html+='<div style="display:flex;gap:10px;align-items:center;padding:6px 0">';
+    if(e.avatarOld) html+='<div style="text-align:center"><img src="'+esc(e.avatarOld)+'" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'"><div style="font-size:.5rem;color:var(--mute);margin-top:2px">Before</div></div>';
+    html+='<span style="color:var(--purple);font-size:.9rem">➜</span>';
+    if(e.avatarNew) html+='<div style="text-align:center"><img src="'+esc(e.avatarNew)+'" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'"><div style="font-size:.5rem;color:var(--mute);margin-top:2px">After</div></div>';
     html+='</div>';
     html+='</div>';
   }
