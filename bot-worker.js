@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.2.0
+// SC7 Discord Bot Worker — v2.2.1
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.2.1 — Persist pending 2FA state in Firebase (survives worker restarts/deploys)
 //   v2.2.0 — New location verification: /relogin command to retry after confirming VRChat email,
 //            smart error detection for "new location" and "too many logins" with clear guidance
 //   v2.1.1 — Version bump
@@ -27,9 +28,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.2.0';
+const BOT_VERSION = '2.2.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.2.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.2.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -226,8 +227,27 @@ async function fetchWithTimeout(url, options = {}, timeout = VRC_TIMEOUT) {
 // ── VRChat auth (per Discord user) ──
 // In-memory session cache: { discordUserId: { cookie, expiry } }
 const _vrcSessions = {};
-// Pending 2FA: { discordUserId: { cookie, username, expiry } }
-const _pending2FA = {};
+// Pending 2FA is stored in Firebase (sc7/discord-users/{id}/pending2fa) so it survives worker restarts
+
+async function savePending2FA(discordUserId, cookie, username) {
+  await fbPut('sc7/discord-users/' + discordUserId + '/pending2fa', {
+    cookie, username, expiry: Date.now() + 600000 // 10 min
+  });
+}
+
+async function getPending2FA(discordUserId) {
+  const p = await fbGet('sc7/discord-users/' + discordUserId + '/pending2fa');
+  if (!p || !p.cookie || !p.expiry) return null;
+  if (Date.now() > p.expiry) {
+    await clearPending2FA(discordUserId);
+    return null;
+  }
+  return p;
+}
+
+async function clearPending2FA(discordUserId) {
+  await fbDelete('sc7/discord-users/' + discordUserId + '/pending2fa');
+}
 
 async function getVrcCreds(discordUserId) {
   const creds = await fbGet('sc7/discord-users/' + discordUserId);
@@ -593,8 +613,8 @@ async function cmdLogin(discordUserId, username, password) {
     // 2FA required — VRChat sends an email code
     if (data.requiresTwoFactorAuth) {
       const cookie = setCookie.split(';')[0];
-      // Store pending state so /verify can complete the flow
-      _pending2FA[discordUserId] = { cookie, username, expiry: Date.now() + 600000 }; // 10 min
+      // Store pending state in Firebase so /verify works even after worker restart
+      await savePending2FA(discordUserId, cookie, username);
 
       // Save creds now (they're valid, just need 2FA)
       await saveVrcCreds(discordUserId, username, password);
@@ -656,7 +676,7 @@ async function cmdLogin(discordUserId, username, password) {
     const cookie = setCookie.split(';')[0];
     await saveVrcCreds(discordUserId, username, password, cookie);
     _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
-    delete _pending2FA[discordUserId];
+    await clearPending2FA(discordUserId);
 
     return ephemeralReply(null, [embed(
       '✅ VRChat Linked',
@@ -673,9 +693,8 @@ async function cmdLogin(discordUserId, username, password) {
 async function cmdVerify(discordUserId, code) {
   if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
 
-  const pending = _pending2FA[discordUserId];
-  if (!pending || Date.now() > pending.expiry) {
-    delete _pending2FA[discordUserId];
+  const pending = await getPending2FA(discordUserId);
+  if (!pending) {
     return ephemeralReply(null, [embed('⏱️ Expired', 'No pending verification found or it expired.\nUse `/login` again to start over.', 0xff6b6b)]);
   }
 
@@ -707,7 +726,7 @@ async function cmdVerify(discordUserId, code) {
         const finalCookie = newCookie ? newCookie.split(';')[0] : pending.cookie;
 
         _vrcSessions[discordUserId] = { cookie: finalCookie, expiry: Date.now() + 3600000 };
-        delete _pending2FA[discordUserId];
+        await clearPending2FA(discordUserId);
         success = true;
         // Persist cookie to Firebase
         await saveVrcCookie(discordUserId, finalCookie);
@@ -752,7 +771,7 @@ async function cmdRelogin(discordUserId) {
     // 2FA required
     if (data.requiresTwoFactorAuth) {
       const cookie = setCookie.split(';')[0];
-      _pending2FA[discordUserId] = { cookie, username: creds.username, expiry: Date.now() + 600000 };
+      await savePending2FA(discordUserId, cookie, creds.username);
 
       const methods = data.requiresTwoFactorAuth || [];
       const hasEmail = methods.includes('emailOtp');
@@ -799,7 +818,7 @@ async function cmdRelogin(discordUserId) {
     const cookie = setCookie.split(';')[0];
     await saveVrcCreds(discordUserId, creds.username, creds.password, cookie);
     _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
-    delete _pending2FA[discordUserId];
+    await clearPending2FA(discordUserId);
 
     const displayName = data.displayName || creds.username;
     return ephemeralReply(null, [embed(
@@ -836,7 +855,7 @@ async function cmdSession(discordUserId, cookie) {
 
     // Cache in memory and persist to Firebase
     _vrcSessions[discordUserId] = { cookie: authCookie, expiry: Date.now() + 3600000 };
-    delete _pending2FA[discordUserId];
+    await clearPending2FA(discordUserId);
 
     // Save cookie to Firebase so it survives worker restarts
     await fbPut('sc7/discord-users/' + discordUserId, {
