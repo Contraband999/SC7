@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v1.5.0 — VRChat 2FA support: /verify command for email/TOTP verification after /login
 //   v1.4.0 — Server-gated access: only members of the home server can use the bot
 //   v1.3.0 — DM-only mode: all commands except /help require DMs
 //   v1.2.0 — Ephemeral login/logout, /help, /whoami, rate limiting,
@@ -21,9 +22,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.4.1';
+const BOT_VERSION = '1.5.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.4.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.5.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -66,6 +67,11 @@ const COMMANDS = [
   {
     name: 'whoami',
     description: 'Check which VRChat account is linked to your Discord',
+  },
+  {
+    name: 'verify',
+    description: 'Enter your VRChat email verification code after /login',
+    options: [{ name: 'code', description: 'The 6-digit code from your email', type: 3, required: true }],
   },
   {
     name: 'online',
@@ -206,6 +212,8 @@ async function fetchWithTimeout(url, options = {}, timeout = VRC_TIMEOUT) {
 // ── VRChat auth (per Discord user) ──
 // In-memory session cache: { discordUserId: { cookie, expiry } }
 const _vrcSessions = {};
+// Pending 2FA: { discordUserId: { cookie, username, expiry } }
+const _pending2FA = {};
 
 async function getVrcCreds(discordUserId) {
   const creds = await fbGet('sc7/discord-users/' + discordUserId);
@@ -248,9 +256,8 @@ async function vrcLogin(discordUserId) {
   const data = await r.json();
 
   if (data.requiresTwoFactorAuth) {
-    const cookie = setCookie.split(';')[0];
-    _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
-    return cookie;
+    // 2FA needed on auto-login — user must /login + /verify again
+    throw new Error('Your VRChat session expired and requires 2FA verification. Use `/login` to re-authenticate, then `/verify` with the code.');
   }
 
   if (r.status !== 200) {
@@ -401,6 +408,8 @@ async function handleCommand(interaction, env) {
         return await cmdLogin(discordUserId, opts.username, opts.password);
       case 'logout':
         return await cmdLogout(discordUserId);
+      case 'verify':
+        return await cmdVerify(discordUserId, opts.code);
       case 'whoami':
         return await cmdWhoami(discordUserId);
       case 'online':
@@ -466,6 +475,7 @@ function cmdHelp(isGuild) {
       name: '🔐 Account',
       value: [
         '`/login` — Link your VRChat account',
+        '`/verify <code>` — Complete 2FA verification',
         '`/logout` — Unlink your VRChat account',
         '`/whoami` — Check your linked account',
       ].join('\n'),
@@ -521,32 +531,117 @@ function cmdHelp(isGuild) {
 async function cmdLogin(discordUserId, username, password) {
   if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
 
-  // Test the credentials first
   try {
     const authStr = b64Encode(username + ':' + password);
     const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
       headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
     });
-    if (r.status !== 200) {
-      const data = await r.json();
-      if (!data.requiresTwoFactorAuth) {
-        return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat rejected those credentials. Double-check your username and password.', 0xff4444)]);
-      }
+
+    const setCookie = r.headers.get('Set-Cookie') || '';
+    const data = await r.json();
+
+    // 2FA required — VRChat sends an email code
+    if (data.requiresTwoFactorAuth) {
+      const cookie = setCookie.split(';')[0];
+      // Store pending state so /verify can complete the flow
+      _pending2FA[discordUserId] = { cookie, username, expiry: Date.now() + 600000 }; // 10 min
+
+      // Save creds now (they're valid, just need 2FA)
+      await saveVrcCreds(discordUserId, username, password);
+      delete _vrcSessions[discordUserId];
+
+      // Figure out which 2FA methods are available
+      const methods = data.requiresTwoFactorAuth || [];
+      const hasEmail = methods.includes('emailOtp');
+      const hasTotp = methods.includes('totp');
+
+      let instructions = '**' + username + '** requires two-factor authentication.\n\n';
+      if (hasEmail) instructions += '📧 A verification code has been sent to your email.\n';
+      if (hasTotp) instructions += '🔑 Use the code from your authenticator app.\n';
+      instructions += '\nUse `/verify <code>` to complete login.\n\n⏱️ You have **10 minutes** before the code expires.';
+
+      return ephemeralReply(null, [embed('🔐 Verification Required', instructions, 0xfbbf24)]);
     }
+
+    // No 2FA — direct login
+    if (r.status !== 200) {
+      return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat rejected those credentials. Double-check your username and password.', 0xff4444)]);
+    }
+
+    // Success without 2FA
+    await saveVrcCreds(discordUserId, username, password);
+    const cookie = setCookie.split(';')[0];
+    _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
+    delete _pending2FA[discordUserId];
+
+    return ephemeralReply(null, [embed(
+      '✅ VRChat Linked',
+      '**' + username + '** is now linked to your Discord account.\n\nYou can now use all VRC commands. Use `/logout` to unlink anytime.\n\n💡 *This message is only visible to you.*',
+      0x4eff8a
+    )]);
+
   } catch (e) {
     return ephemeralReply(null, [embed('❌ Login Failed', 'Could not reach VRChat API: ' + e.message, 0xff4444)]);
   }
+}
 
-  // Credentials work — save them
-  await saveVrcCreds(discordUserId, username, password);
-  // Clear any cached session
-  delete _vrcSessions[discordUserId];
+// /verify — complete 2FA after /login
+async function cmdVerify(discordUserId, code) {
+  if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
 
-  return ephemeralReply(null, [embed(
-    '✅ VRChat Linked',
-    '**' + username + '** is now linked to your Discord account.\n\nYou can now use all VRC commands. Use `/logout` to unlink anytime.\n\n💡 *This message is only visible to you.*',
-    0x4eff8a
-  )]);
+  const pending = _pending2FA[discordUserId];
+  if (!pending || Date.now() > pending.expiry) {
+    delete _pending2FA[discordUserId];
+    return ephemeralReply(null, [embed('⏱️ Expired', 'No pending verification found or it expired.\nUse `/login` again to start over.', 0xff6b6b)]);
+  }
+
+  // Try emailOtp first, then totp
+  const endpoints = [
+    '/auth/twofactorauth/emailotp/verify',
+    '/auth/twofactorauth/totp/verify',
+  ];
+
+  let success = false;
+  let lastError = '';
+
+  for (const endpoint of endpoints) {
+    try {
+      const r = await fetchWithTimeout(VRC_BASE + endpoint, {
+        method: 'POST',
+        headers: {
+          'User-Agent': USER_AGENT,
+          'Content-Type': 'application/json',
+          Cookie: pending.cookie,
+        },
+        body: JSON.stringify({ code: code.trim() }),
+      });
+
+      const data = await r.json();
+      if (data.verified === true || r.status === 200) {
+        // Update cookie if a new one was set
+        const newCookie = r.headers.get('Set-Cookie');
+        const finalCookie = newCookie ? newCookie.split(';')[0] : pending.cookie;
+
+        _vrcSessions[discordUserId] = { cookie: finalCookie, expiry: Date.now() + 3600000 };
+        delete _pending2FA[discordUserId];
+        success = true;
+
+        return ephemeralReply(null, [embed(
+          '✅ Verified & Linked',
+          '**' + pending.username + '** is now fully linked to your Discord account.\n\nAll VRC commands are ready to use!\n\n💡 *This message is only visible to you.*',
+          0x4eff8a
+        )]);
+      }
+
+      lastError = data.error || data.message || 'Invalid code';
+    } catch (e) {
+      lastError = e.message;
+    }
+  }
+
+  if (!success) {
+    return ephemeralReply(null, [embed('❌ Verification Failed', 'Code was rejected: ' + lastError + '\n\nCheck the code and try `/verify` again, or `/login` to start over.', 0xff4444)]);
+  }
 }
 
 // /logout — EPHEMERAL
