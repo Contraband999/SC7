@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v1.1.0
+// SC7 Discord Bot Worker — v1.2.0
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -10,13 +10,21 @@
 //        DISCORD_BOT_TOKEN     (Bot token from Discord)
 //        FIREBASE_URL          (Firebase Realtime DB URL)
 //   3. Users link their VRChat account with /login in Discord
-//   3. Set the Worker URL as the Interactions Endpoint URL in Discord app settings
-//   4. Run the /register-commands route once to register slash commands
+//   4. Set the Worker URL as the Interactions Endpoint URL in Discord app settings
+//   5. Run the /register-commands route once to register slash commands
+//
+// CHANGELOG:
+//   v1.2.0 — Ephemeral login/logout, /help, /whoami, rate limiting,
+//             timeouts, embed footers, improved analytics with world names
+//   v1.1.0 — Per-user VRChat login system
+//   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.1.0';
+const BOT_VERSION = '1.2.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.0.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.2.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
+const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
+const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
 
 // Discord interaction types
 const PING = 1;
@@ -27,11 +35,18 @@ const PONG = 1;
 const CHANNEL_MESSAGE = 4;
 const DEFERRED_CHANNEL_MESSAGE = 5;
 
+// Ephemeral flag — message only visible to the invoking user
+const EPHEMERAL = 64;
+
 // ── Slash command definitions ──
 const COMMANDS = [
   {
+    name: 'help',
+    description: 'Show all available bot commands',
+  },
+  {
     name: 'login',
-    description: 'Link your VRChat account to use the bot',
+    description: 'Link your VRChat account to use the bot (use in DMs for privacy!)',
     options: [
       { name: 'username', description: 'Your VRChat username', type: 3, required: true },
       { name: 'password', description: 'Your VRChat password', type: 3, required: true },
@@ -40,6 +55,10 @@ const COMMANDS = [
   {
     name: 'logout',
     description: 'Unlink your VRChat account from the bot',
+  },
+  {
+    name: 'whoami',
+    description: 'Check which VRChat account is linked to your Discord',
   },
   {
     name: 'online',
@@ -150,6 +169,33 @@ function hexToUint8Array(hex) {
   return arr;
 }
 
+// ── Rate limiting (in-memory per user) ──
+const _rateLimits = {};
+
+function checkRateLimit(discordUserId) {
+  if (!discordUserId) return true;
+  const now = Date.now();
+  const last = _rateLimits[discordUserId] || 0;
+  if (now - last < RATE_LIMIT_MS) return false;
+  _rateLimits[discordUserId] = now;
+  return true;
+}
+
+// ── Fetch with timeout ──
+async function fetchWithTimeout(url, options = {}, timeout = VRC_TIMEOUT) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+  try {
+    const resp = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(id);
+    return resp;
+  } catch (e) {
+    clearTimeout(id);
+    if (e.name === 'AbortError') throw new Error('Request timed out after ' + (timeout / 1000) + 's');
+    throw e;
+  }
+}
+
 // ── VRChat auth (per Discord user) ──
 // In-memory session cache: { discordUserId: { cookie, expiry } }
 const _vrcSessions = {};
@@ -183,7 +229,7 @@ async function vrcLogin(discordUserId) {
   if (!creds) throw new Error('You haven\'t linked your VRChat account yet. Use `/login` first.');
 
   const authStr = btoa(creds.username + ':' + creds.password);
-  const r = await fetch(VRC_BASE + '/auth/user', {
+  const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
     headers: {
       'User-Agent': USER_AGENT,
       Authorization: 'Basic ' + authStr,
@@ -201,7 +247,7 @@ async function vrcLogin(discordUserId) {
   }
 
   if (r.status !== 200) {
-    throw new Error('VRC login failed (' + r.status + '). Check your credentials with `/login`.');
+    throw new Error('VRC login failed (' + r.status + '). Your saved credentials may be outdated — use `/login` to update.');
   }
 
   const cookie = setCookie.split(';')[0];
@@ -210,7 +256,7 @@ async function vrcLogin(discordUserId) {
 }
 
 async function vrcFetch(path, cookie) {
-  const r = await fetch(VRC_BASE + path, {
+  const r = await fetchWithTimeout(VRC_BASE + path, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Cookie: cookie },
   });
   return { data: await r.json(), status: r.status };
@@ -239,35 +285,46 @@ async function getAllFriends(cookie) {
 
 // ── Firebase helpers ──
 async function fbGet(path) {
-  const r = await fetch(FIREBASE_BASE + '/' + path + '.json');
+  const r = await fetchWithTimeout(FIREBASE_BASE + '/' + path + '.json', {}, 8000);
   if (!r.ok) return null;
   return r.json();
 }
 
 async function fbPut(path, body) {
-  return fetch(FIREBASE_BASE + '/' + path + '.json', {
+  return fetchWithTimeout(FIREBASE_BASE + '/' + path + '.json', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
+  }, 8000);
 }
 
 async function fbDelete(path) {
-  return fetch(FIREBASE_BASE + '/' + path + '.json', { method: 'DELETE' });
+  return fetchWithTimeout(FIREBASE_BASE + '/' + path + '.json', { method: 'DELETE' }, 8000);
 }
 
 // ── Discord embed helpers ──
 function embed(title, desc, color = 0x9333ea, fields = []) {
-  const e = { title, description: desc, color, timestamp: new Date().toISOString() };
+  const e = {
+    title,
+    description: desc,
+    color,
+    timestamp: new Date().toISOString(),
+    footer: { text: 'SC7 Bot v' + BOT_VERSION },
+  };
   if (fields.length) e.fields = fields;
   return e;
 }
 
-function reply(content, embeds = []) {
+function reply(content, embeds = [], flags = 0) {
   const data = {};
   if (content) data.content = content;
   if (embeds.length) data.embeds = embeds;
+  if (flags) data.flags = flags;
   return jsonResp({ type: CHANNEL_MESSAGE, data });
+}
+
+function ephemeralReply(content, embeds = []) {
+  return reply(content, embeds, EPHEMERAL);
 }
 
 function deferReply() {
@@ -283,12 +340,23 @@ async function handleCommand(interaction, env) {
   }
   const discordUserId = interaction.member ? interaction.member.user.id : (interaction.user ? interaction.user.id : null);
 
+  // Rate limit check (exempt help/status/whoami)
+  if (!['help', 'status', 'whoami'].includes(name)) {
+    if (!checkRateLimit(discordUserId)) {
+      return ephemeralReply(null, [embed('⏳ Slow Down', 'Please wait a few seconds between commands.', 0xfbbf24)]);
+    }
+  }
+
   try {
     switch (name) {
+      case 'help':
+        return cmdHelp();
       case 'login':
         return await cmdLogin(discordUserId, opts.username, opts.password);
       case 'logout':
         return await cmdLogout(discordUserId);
+      case 'whoami':
+        return await cmdWhoami(discordUserId);
       case 'online':
         return await cmdOnline(discordUserId);
       case 'friends':
@@ -320,31 +388,92 @@ async function handleCommand(interaction, env) {
       case 'status':
         return await cmdStatus(discordUserId);
       default:
-        return reply('Unknown command.');
+        return reply('Unknown command. Use `/help` to see available commands.');
     }
   } catch (e) {
-    return reply(null, [embed('❌ Error', e.message, 0xff4444)]);
+    const isAuth = e.message && e.message.includes('/login');
+    return isAuth
+      ? ephemeralReply(null, [embed('🔐 Not Linked', e.message, 0xfbbf24)])
+      : reply(null, [embed('❌ Error', e.message || 'Something went wrong. Try again.', 0xff4444)]);
   }
 }
 
-// /login
+// /help
+function cmdHelp() {
+  const sections = [
+    {
+      name: '🔐 Account',
+      value: [
+        '`/login` — Link your VRChat account',
+        '`/logout` — Unlink your VRChat account',
+        '`/whoami` — Check your linked account',
+      ].join('\n'),
+    },
+    {
+      name: '👥 Friends & Social',
+      value: [
+        '`/online` — Online friends list',
+        '`/friends` — All friends with status',
+        '`/friend <name>` — Detailed friend info',
+        '`/world <name>` — World a friend is in',
+      ].join('\n'),
+    },
+    {
+      name: '📊 Activity & Analytics',
+      value: [
+        '`/activity [count]` — Recent activity log',
+        '`/analytics` — Live world & status analytics',
+      ].join('\n'),
+    },
+    {
+      name: '🔑 Codes & Moderation',
+      value: [
+        '`/codes` — List dev codes',
+        '`/addcode <code> <nick>` — Add a code',
+        '`/removecode <code>` — Remove a code',
+        '`/bans` — List bans',
+        '`/ban <fp> [reason]` — Ban a device',
+        '`/unban <fp>` — Unban a device',
+      ].join('\n'),
+    },
+    {
+      name: '🛠️ System',
+      value: [
+        '`/logs [count]` — Recent logs',
+        '`/sessions` — Active sessions',
+        '`/status` — Bot & system info',
+        '`/help` — This message',
+      ].join('\n'),
+    },
+  ];
+
+  const e = embed(
+    '📖 SC7 Bot Commands',
+    '**Tip:** Use `/login` in DMs with the bot for privacy — your password won\'t be visible to others.',
+    0x9333ea,
+    sections
+  );
+  return reply(null, [e]);
+}
+
+// /login — EPHEMERAL so credentials aren't visible in the channel
 async function cmdLogin(discordUserId, username, password) {
-  if (!discordUserId) return reply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
+  if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
 
   // Test the credentials first
   try {
     const authStr = btoa(username + ':' + password);
-    const r = await fetch(VRC_BASE + '/auth/user', {
+    const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
       headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
     });
     if (r.status !== 200) {
       const data = await r.json();
       if (!data.requiresTwoFactorAuth) {
-        return reply(null, [embed('❌ Login Failed', 'VRChat rejected those credentials. Check your username and password.', 0xff4444)]);
+        return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat rejected those credentials. Double-check your username and password.', 0xff4444)]);
       }
     }
   } catch (e) {
-    return reply(null, [embed('❌ Login Failed', 'Could not reach VRChat API: ' + e.message, 0xff4444)]);
+    return ephemeralReply(null, [embed('❌ Login Failed', 'Could not reach VRChat API: ' + e.message, 0xff4444)]);
   }
 
   // Credentials work — save them
@@ -352,18 +481,45 @@ async function cmdLogin(discordUserId, username, password) {
   // Clear any cached session
   delete _vrcSessions[discordUserId];
 
-  return reply(null, [embed('✅ VRChat Linked', '**' + username + '** is now linked to your Discord account.\n\nYou can now use all VRC commands. Use `/logout` to unlink.', 0x4eff8a)]);
+  return ephemeralReply(null, [embed(
+    '✅ VRChat Linked',
+    '**' + username + '** is now linked to your Discord account.\n\nYou can now use all VRC commands. Use `/logout` to unlink anytime.\n\n💡 *This message is only visible to you.*',
+    0x4eff8a
+  )]);
 }
 
-// /logout
+// /logout — EPHEMERAL
 async function cmdLogout(discordUserId) {
-  if (!discordUserId) return reply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
+  if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
 
   const creds = await getVrcCreds(discordUserId);
-  if (!creds) return reply(null, [embed('ℹ️ Not Linked', 'You don\'t have a VRChat account linked. Use `/login` to link one.', 0x666666)]);
+  if (!creds) return ephemeralReply(null, [embed('ℹ️ Not Linked', 'You don\'t have a VRChat account linked. Use `/login` to link one.', 0x666666)]);
 
   await deleteVrcCreds(discordUserId);
-  return reply(null, [embed('👋 Unlinked', 'Your VRChat account has been unlinked. Use `/login` to link again.', 0xfbbf24)]);
+  return ephemeralReply(null, [embed('👋 Unlinked', 'Your VRChat account (**' + creds.username + '**) has been unlinked and credentials removed.\n\n💡 *This message is only visible to you.*', 0xfbbf24)]);
+}
+
+// /whoami — EPHEMERAL
+async function cmdWhoami(discordUserId) {
+  if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
+
+  const creds = await getVrcCreds(discordUserId);
+  if (!creds) {
+    return ephemeralReply(null, [embed('🔗 Not Linked', 'You haven\'t linked a VRChat account yet.\nUse `/login` to get started.', 0x666666)]);
+  }
+
+  const cached = _vrcSessions[discordUserId];
+  const sessionStatus = cached && Date.now() < cached.expiry
+    ? '✅ Active session (expires <t:' + Math.floor(cached.expiry / 1000) + ':R>)'
+    : '💤 No active session (will auto-login on next command)';
+
+  const fields = [
+    { name: 'VRChat Username', value: '**' + creds.username + '**', inline: true },
+    { name: 'Linked Since', value: creds.linkedAt ? '<t:' + Math.floor(new Date(creds.linkedAt).getTime() / 1000) + ':R>' : 'Unknown', inline: true },
+    { name: 'Session', value: sessionStatus, inline: false },
+  ];
+
+  return ephemeralReply(null, [embed('👤 Your Account', '', 0x9333ea, fields)]);
 }
 
 // /online
@@ -423,7 +579,7 @@ async function cmdFriend(search, discordUserId) {
   const all = await getAllFriends(cookie);
   const lc = search.toLowerCase();
   const match = all.find((f) => f.displayName && f.displayName.toLowerCase().includes(lc));
-  if (!match) return reply(null, [embed('🔍 Not Found', 'No friend matching "' + search + '"', 0xff6b6b)]);
+  if (!match) return reply(null, [embed('🔍 Not Found', 'No friend matching "' + search + '"\n\n*Tip: Use a partial name — it matches anywhere in the display name.*', 0xff6b6b)]);
 
   const isOn = match.location && match.location !== 'offline';
   const statusEmoji = { online: '🟢', 'join me': '🔵', 'ask me': '🟠', busy: '🔴', offline: '⚫' };
@@ -484,6 +640,9 @@ async function cmdWorld(search, discordUserId) {
     fields.push({ name: 'World', value: worldInfo.name, inline: true });
     if (worldInfo.authorName) fields.push({ name: 'Author', value: worldInfo.authorName, inline: true });
     if (worldInfo.capacity) fields.push({ name: 'Capacity', value: '' + worldInfo.capacity, inline: true });
+    if (worldInfo.occupants != null) fields.push({ name: 'Occupants', value: '' + worldInfo.occupants, inline: true });
+    if (worldInfo.visits != null) fields.push({ name: 'Total Visits', value: worldInfo.visits.toLocaleString(), inline: true });
+    if (worldInfo.favorites != null) fields.push({ name: 'Favorites', value: worldInfo.favorites.toLocaleString(), inline: true });
     if (worldInfo.description) fields.push({ name: 'Description', value: worldInfo.description.substring(0, 200), inline: false });
   }
   fields.push({ name: 'Raw Location', value: '`' + match.location + '`', inline: false });
@@ -522,7 +681,7 @@ async function cmdActivity(count, discordUserId) {
   return reply(null, [embed('📋 Recent Activity (' + recent.length + ')', lines.join('\n'), 0xc084fc)]);
 }
 
-// /analytics
+// /analytics — improved with world name resolution
 async function cmdAnalytics(discordUserId) {
   const cookie = await vrcLogin(discordUserId);
   const online = await vrcFetchFriends(cookie, false);
@@ -532,13 +691,15 @@ async function cmdAnalytics(discordUserId) {
   for (const f of online) {
     if (f.location && f.location !== 'offline' && f.location !== 'private' && f.location !== 'traveling') {
       const wid = f.location.split(':')[0].split('~')[0];
-      if (!worldCounts[wid]) worldCounts[wid] = { count: 0, friends: [] };
+      if (!worldCounts[wid]) worldCounts[wid] = { count: 0, friends: [], name: null };
       worldCounts[wid].count++;
       worldCounts[wid].friends.push(f.displayName);
     }
   }
 
-  const statusCounts = { online: 0, 'join me': 0, 'ask me': 0, busy: 0, offline: 0 };
+  // Status breakdown
+  const statusCounts = { online: 0, 'join me': 0, 'ask me': 0, busy: 0 };
+  const privateCt = online.filter((f) => f.location === 'private').length;
   for (const f of online) {
     const s = f.status || 'online';
     statusCounts[s] = (statusCounts[s] || 0) + 1;
@@ -546,23 +707,40 @@ async function cmdAnalytics(discordUserId) {
 
   const fields = [
     { name: 'Total Online', value: '' + online.length, inline: true },
-    { name: 'In Worlds', value: '' + Object.keys(worldCounts).length + ' unique', inline: true },
+    { name: 'Unique Worlds', value: '' + Object.keys(worldCounts).length, inline: true },
+    { name: 'In Private', value: '' + privateCt, inline: true },
   ];
 
+  const statusEmojis = { online: '🟢', 'join me': '🔵', 'ask me': '🟠', busy: '🔴' };
   const statusLine = Object.entries(statusCounts)
     .filter(([, v]) => v > 0)
-    .map(([k, v]) => k + ': ' + v)
-    .join(', ');
+    .map(([k, v]) => (statusEmojis[k] || '⚪') + ' ' + k + ': **' + v + '**')
+    .join(' · ');
   if (statusLine) fields.push({ name: 'Status Breakdown', value: statusLine, inline: false });
 
-  // Top worlds
+  // Top worlds — resolve names for the top 5
   const sorted = Object.entries(worldCounts).sort((a, b) => b[1].count - a[1].count).slice(0, 5);
   if (sorted.length) {
-    const topLines = sorted.map(([, info]) => '**' + info.count + '** — ' + info.friends.join(', '));
-    fields.push({ name: 'Most Populated Worlds', value: topLines.join('\n'), inline: false });
+    // Resolve world names in parallel
+    const worldNames = await Promise.all(
+      sorted.map(async ([wid, info]) => {
+        try {
+          const { data } = await vrcFetch('/worlds/' + encodeURIComponent(wid), cookie);
+          info.name = data && data.name ? data.name : wid;
+        } catch (e) {
+          info.name = wid.substring(0, 20) + '…';
+        }
+        return info;
+      })
+    );
+
+    const topLines = worldNames.map((info) =>
+      '**' + info.count + '** 👤 — ' + info.name + '\n> ' + info.friends.join(', ')
+    );
+    fields.push({ name: '🏆 Most Populated Worlds', value: topLines.join('\n'), inline: false });
   }
 
-  return reply(null, [embed('📊 Analytics — Live Snapshot', '', 0xe879f9, fields)]);
+  return reply(null, [embed('📊 Analytics — Live Snapshot', 'Real-time overview of your VRChat social network.', 0xe879f9, fields)]);
 }
 
 // /codes
@@ -689,9 +867,10 @@ async function cmdStatus(discordUserId) {
     ? (cached && Date.now() < cached.expiry ? '✅ Logged in as **' + creds.username + '**' : '🔗 Linked as **' + creds.username + '**')
     : '❌ Not linked — use `/login`';
   const fields = [
-    { name: 'Bot Version', value: BOT_VERSION, inline: true },
+    { name: 'Bot Version', value: 'v' + BOT_VERSION, inline: true },
     { name: 'VRC Account', value: vrcStatus, inline: true },
     { name: 'Firebase', value: FIREBASE_BASE ? '✅ Connected' : '❌', inline: true },
+    { name: 'Commands', value: '' + COMMANDS.length + ' available', inline: true },
   ];
   return reply(null, [embed('⚙️ SC7 Bot Status', 'All systems operational.', 0x9333ea, fields)]);
 }
@@ -741,7 +920,7 @@ export default {
 
     // Health check
     if (url.pathname === '/health') {
-      return jsonResp({ ok: true, version: BOT_VERSION });
+      return jsonResp({ ok: true, version: BOT_VERSION, commands: COMMANDS.length });
     }
 
     // Discord interactions endpoint
