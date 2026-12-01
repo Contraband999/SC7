@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v1.0.0
+// SC7 Discord Bot Worker — v1.1.0
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -8,13 +8,12 @@
 //        DISCORD_APP_ID        (Application ID from Discord)
 //        DISCORD_PUBLIC_KEY    (Public Key from Discord)
 //        DISCORD_BOT_TOKEN     (Bot token from Discord)
-//        VRC_USERNAME          (VRChat username for API access)
-//        VRC_PASSWORD          (VRChat password for API access)
-//        FIREBASE_API_KEY      (same as SC7 main worker)
+//        FIREBASE_URL          (Firebase Realtime DB URL)
+//   3. Users link their VRChat account with /login in Discord
 //   3. Set the Worker URL as the Interactions Endpoint URL in Discord app settings
 //   4. Run the /register-commands route once to register slash commands
 
-const BOT_VERSION = '1.0.0';
+const BOT_VERSION = '1.1.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
 const USER_AGENT = 'SC7-DiscordBot/1.0.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
@@ -30,6 +29,18 @@ const DEFERRED_CHANNEL_MESSAGE = 5;
 
 // ── Slash command definitions ──
 const COMMANDS = [
+  {
+    name: 'login',
+    description: 'Link your VRChat account to use the bot',
+    options: [
+      { name: 'username', description: 'Your VRChat username', type: 3, required: true },
+      { name: 'password', description: 'Your VRChat password', type: 3, required: true },
+    ],
+  },
+  {
+    name: 'logout',
+    description: 'Unlink your VRChat account from the bot',
+  },
   {
     name: 'online',
     description: 'Show which VRChat friends are currently online',
@@ -139,14 +150,39 @@ function hexToUint8Array(hex) {
   return arr;
 }
 
-// ── VRChat auth ──
-let _vrcCookie = null;
-let _vrcCookieExpiry = 0;
+// ── VRChat auth (per Discord user) ──
+// In-memory session cache: { discordUserId: { cookie, expiry } }
+const _vrcSessions = {};
 
-async function vrcLogin(env) {
-  if (_vrcCookie && Date.now() < _vrcCookieExpiry) return _vrcCookie;
+async function getVrcCreds(discordUserId) {
+  const creds = await fbGet('sc7/discord-users/' + discordUserId);
+  if (!creds || !creds.username || !creds.password) return null;
+  return creds;
+}
 
-  const authStr = btoa(env.VRC_USERNAME + ':' + env.VRC_PASSWORD);
+async function saveVrcCreds(discordUserId, username, password) {
+  await fbPut('sc7/discord-users/' + discordUserId, {
+    username,
+    password,
+    linkedAt: new Date().toISOString(),
+  });
+}
+
+async function deleteVrcCreds(discordUserId) {
+  await fbDelete('sc7/discord-users/' + discordUserId);
+  delete _vrcSessions[discordUserId];
+}
+
+async function vrcLogin(discordUserId) {
+  // Check in-memory cache first
+  const cached = _vrcSessions[discordUserId];
+  if (cached && Date.now() < cached.expiry) return cached.cookie;
+
+  // Get creds from Firebase
+  const creds = await getVrcCreds(discordUserId);
+  if (!creds) throw new Error('You haven\'t linked your VRChat account yet. Use `/login` first.');
+
+  const authStr = btoa(creds.username + ':' + creds.password);
   const r = await fetch(VRC_BASE + '/auth/user', {
     headers: {
       'User-Agent': USER_AGENT,
@@ -158,22 +194,19 @@ async function vrcLogin(env) {
   const setCookie = r.headers.get('Set-Cookie') || '';
   const data = await r.json();
 
-  // Check if 2FA is required
   if (data.requiresTwoFactorAuth) {
-    // Try TOTP or emailOtp — for now we just store the cookie from the initial response
-    // The user may need to handle 2FA separately
-    _vrcCookie = setCookie.split(';')[0];
-    _vrcCookieExpiry = Date.now() + 3600000; // 1 hour
-    return _vrcCookie;
+    const cookie = setCookie.split(';')[0];
+    _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
+    return cookie;
   }
 
   if (r.status !== 200) {
-    throw new Error('VRC login failed: ' + r.status);
+    throw new Error('VRC login failed (' + r.status + '). Check your credentials with `/login`.');
   }
 
-  _vrcCookie = setCookie.split(';')[0];
-  _vrcCookieExpiry = Date.now() + 3600000;
-  return _vrcCookie;
+  const cookie = setCookie.split(';')[0];
+  _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
+  return cookie;
 }
 
 async function vrcFetch(path, cookie) {
@@ -248,21 +281,26 @@ async function handleCommand(interaction, env) {
   if (interaction.data.options) {
     for (const o of interaction.data.options) opts[o.name] = o.value;
   }
+  const discordUserId = interaction.member ? interaction.member.user.id : (interaction.user ? interaction.user.id : null);
 
   try {
     switch (name) {
+      case 'login':
+        return await cmdLogin(discordUserId, opts.username, opts.password);
+      case 'logout':
+        return await cmdLogout(discordUserId);
       case 'online':
-        return await cmdOnline(env);
+        return await cmdOnline(discordUserId);
       case 'friends':
-        return await cmdFriends(env);
+        return await cmdFriends(discordUserId);
       case 'friend':
-        return await cmdFriend(opts.name, env);
+        return await cmdFriend(opts.name, discordUserId);
       case 'world':
-        return await cmdWorld(opts.name, env);
+        return await cmdWorld(opts.name, discordUserId);
       case 'activity':
-        return await cmdActivity(opts.count || 10, env);
+        return await cmdActivity(opts.count || 10, discordUserId);
       case 'analytics':
-        return await cmdAnalytics(env);
+        return await cmdAnalytics(discordUserId);
       case 'codes':
         return await cmdCodes();
       case 'addcode':
@@ -280,7 +318,7 @@ async function handleCommand(interaction, env) {
       case 'sessions':
         return await cmdSessions();
       case 'status':
-        return cmdStatus(env);
+        return await cmdStatus(discordUserId);
       default:
         return reply('Unknown command.');
     }
@@ -289,9 +327,48 @@ async function handleCommand(interaction, env) {
   }
 }
 
+// /login
+async function cmdLogin(discordUserId, username, password) {
+  if (!discordUserId) return reply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
+
+  // Test the credentials first
+  try {
+    const authStr = btoa(username + ':' + password);
+    const r = await fetch(VRC_BASE + '/auth/user', {
+      headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
+    });
+    if (r.status !== 200) {
+      const data = await r.json();
+      if (!data.requiresTwoFactorAuth) {
+        return reply(null, [embed('❌ Login Failed', 'VRChat rejected those credentials. Check your username and password.', 0xff4444)]);
+      }
+    }
+  } catch (e) {
+    return reply(null, [embed('❌ Login Failed', 'Could not reach VRChat API: ' + e.message, 0xff4444)]);
+  }
+
+  // Credentials work — save them
+  await saveVrcCreds(discordUserId, username, password);
+  // Clear any cached session
+  delete _vrcSessions[discordUserId];
+
+  return reply(null, [embed('✅ VRChat Linked', '**' + username + '** is now linked to your Discord account.\n\nYou can now use all VRC commands. Use `/logout` to unlink.', 0x4eff8a)]);
+}
+
+// /logout
+async function cmdLogout(discordUserId) {
+  if (!discordUserId) return reply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
+
+  const creds = await getVrcCreds(discordUserId);
+  if (!creds) return reply(null, [embed('ℹ️ Not Linked', 'You don\'t have a VRChat account linked. Use `/login` to link one.', 0x666666)]);
+
+  await deleteVrcCreds(discordUserId);
+  return reply(null, [embed('👋 Unlinked', 'Your VRChat account has been unlinked. Use `/login` to link again.', 0xfbbf24)]);
+}
+
 // /online
-async function cmdOnline(env) {
-  const cookie = await vrcLogin(env);
+async function cmdOnline(discordUserId) {
+  const cookie = await vrcLogin(discordUserId);
   const online = await vrcFetchFriends(cookie, false);
   if (!online.length) return reply(null, [embed('🟢 Online Friends', 'No friends currently online.', 0x666666)]);
 
@@ -320,8 +397,8 @@ async function cmdOnline(env) {
 }
 
 // /friends
-async function cmdFriends(env) {
-  const cookie = await vrcLogin(env);
+async function cmdFriends(discordUserId) {
+  const cookie = await vrcLogin(discordUserId);
   const all = await getAllFriends(cookie);
   const online = all.filter((f) => f.location && f.location !== 'offline');
   const offline = all.filter((f) => !f.location || f.location === 'offline');
@@ -341,8 +418,8 @@ async function cmdFriends(env) {
 }
 
 // /friend <name>
-async function cmdFriend(search, env) {
-  const cookie = await vrcLogin(env);
+async function cmdFriend(search, discordUserId) {
+  const cookie = await vrcLogin(discordUserId);
   const all = await getAllFriends(cookie);
   const lc = search.toLowerCase();
   const match = all.find((f) => f.displayName && f.displayName.toLowerCase().includes(lc));
@@ -375,8 +452,8 @@ async function cmdFriend(search, env) {
 }
 
 // /world <name>
-async function cmdWorld(search, env) {
-  const cookie = await vrcLogin(env);
+async function cmdWorld(search, discordUserId) {
+  const cookie = await vrcLogin(discordUserId);
   const all = await getAllFriends(cookie);
   const lc = search.toLowerCase();
   const match = all.find((f) => f.displayName && f.displayName.toLowerCase().includes(lc));
@@ -417,7 +494,7 @@ async function cmdWorld(search, env) {
 }
 
 // /activity
-async function cmdActivity(count, env) {
+async function cmdActivity(count, discordUserId) {
   // Pull from Firebase activity logs
   const data = await fbGet('sc7/logs');
   if (!data) return reply(null, [embed('📋 Activity', 'No activity logs found.', 0x666666)]);
@@ -446,8 +523,8 @@ async function cmdActivity(count, env) {
 }
 
 // /analytics
-async function cmdAnalytics(env) {
-  const cookie = await vrcLogin(env);
+async function cmdAnalytics(discordUserId) {
+  const cookie = await vrcLogin(discordUserId);
   const online = await vrcFetchFriends(cookie, false);
 
   // Count per-world
@@ -605,10 +682,15 @@ async function cmdSessions() {
 }
 
 // /status
-function cmdStatus(env) {
+async function cmdStatus(discordUserId) {
+  const creds = discordUserId ? await getVrcCreds(discordUserId) : null;
+  const cached = discordUserId ? _vrcSessions[discordUserId] : null;
+  const vrcStatus = creds
+    ? (cached && Date.now() < cached.expiry ? '✅ Logged in as **' + creds.username + '**' : '🔗 Linked as **' + creds.username + '**')
+    : '❌ Not linked — use `/login`';
   const fields = [
     { name: 'Bot Version', value: BOT_VERSION, inline: true },
-    { name: 'VRC Auth', value: _vrcCookie ? '✅ Logged in' : '⏳ Not yet', inline: true },
+    { name: 'VRC Account', value: vrcStatus, inline: true },
     { name: 'Firebase', value: FIREBASE_BASE ? '✅ Connected' : '❌', inline: true },
   ];
   return reply(null, [embed('⚙️ SC7 Bot Status', 'All systems operational.', 0x9333ea, fields)]);
