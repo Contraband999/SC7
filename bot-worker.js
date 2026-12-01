@@ -22,9 +22,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.5.1';
+const BOT_VERSION = '1.5.2';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.5.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.5.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -565,7 +565,8 @@ async function cmdLogin(discordUserId, username, password) {
 
     // No 2FA — direct login
     if (r.status !== 200) {
-      return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat rejected those credentials. Double-check your username and password.', 0xff4444)]);
+      const errMsg = data.error ? data.error.message || data.error : (data.message || 'Unknown error');
+      return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat says: **' + errMsg + '** (HTTP ' + r.status + ')\n\nDouble-check your username and password.', 0xff4444)]);
     }
 
     // Success without 2FA
