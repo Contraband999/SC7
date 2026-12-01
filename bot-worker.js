@@ -22,9 +22,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.5.0';
+const BOT_VERSION = '1.5.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.5.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.5.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -323,7 +323,7 @@ function embed(title, desc, color = 0x9333ea, fields = []) {
     description: desc,
     color,
     timestamp: new Date().toISOString(),
-    footer: { text: 'SC7 Bot v' + BOT_VERSION },
+    footer: { text: 'SC7 Bot v' + BOT_VERSION + ' • Made by Puro' },
   };
   if (fields.length) e.fields = fields;
   return e;
