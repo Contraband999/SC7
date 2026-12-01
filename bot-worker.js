@@ -22,9 +22,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.5.2';
+const BOT_VERSION = '1.6.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.5.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.6.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -72,6 +72,11 @@ const COMMANDS = [
     name: 'verify',
     description: 'Enter your VRChat email verification code after /login',
     options: [{ name: 'code', description: 'The 6-digit code from your email', type: 3, required: true }],
+  },
+  {
+    name: 'session',
+    description: 'Link using your VRChat auth cookie (bypass login if blocked)',
+    options: [{ name: 'cookie', description: 'Your auth cookie value from vrchat.com', type: 3, required: true }],
   },
   {
     name: 'online',
@@ -410,6 +415,8 @@ async function handleCommand(interaction, env) {
         return await cmdLogout(discordUserId);
       case 'verify':
         return await cmdVerify(discordUserId, opts.code);
+      case 'session':
+        return await cmdSession(discordUserId, opts.cookie);
       case 'whoami':
         return await cmdWhoami(discordUserId);
       case 'online':
@@ -476,6 +483,7 @@ function cmdHelp(isGuild) {
       value: [
         '`/login` — Link your VRChat account',
         '`/verify <code>` — Complete 2FA verification',
+        '`/session <cookie>` — Link via browser cookie (if login is blocked)',
         '`/logout` — Unlink your VRChat account',
         '`/whoami` — Check your linked account',
       ].join('\n'),
@@ -642,6 +650,42 @@ async function cmdVerify(discordUserId, code) {
 
   if (!success) {
     return ephemeralReply(null, [embed('❌ Verification Failed', 'Code was rejected: ' + lastError + '\n\nCheck the code and try `/verify` again, or `/login` to start over.', 0xff4444)]);
+  }
+}
+
+// /session — bypass login by pasting auth cookie from browser
+async function cmdSession(discordUserId, cookie) {
+  if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
+
+  // Clean up the cookie value — user might paste the whole thing or just the token
+  let authCookie = cookie.trim();
+  if (!authCookie.startsWith('auth=')) authCookie = 'auth=' + authCookie;
+
+  // Verify the cookie actually works by hitting /auth/user
+  try {
+    const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Cookie: authCookie },
+    });
+
+    if (r.status !== 200) {
+      return ephemeralReply(null, [embed('❌ Invalid Cookie', 'That cookie didn\'t work (HTTP ' + r.status + ').\n\nMake sure you copied the full `auth` cookie value from vrchat.com.', 0xff4444)]);
+    }
+
+    const data = await r.json();
+    const displayName = data.displayName || 'Unknown';
+
+    // Cache the session
+    _vrcSessions[discordUserId] = { cookie: authCookie, expiry: Date.now() + 3600000 };
+    delete _pending2FA[discordUserId];
+
+    return ephemeralReply(null, [embed(
+      '✅ Session Linked',
+      '**' + displayName + '** is now linked via auth cookie.\n\nAll VRC commands are ready to use!\n\n⚠️ This session will expire in ~1 hour. Use `/login` once VRChat unblocks you for a permanent link.\n\n💡 *This message is only visible to you.*',
+      0x4eff8a
+    )]);
+
+  } catch (e) {
+    return ephemeralReply(null, [embed('❌ Error', 'Could not verify cookie: ' + e.message, 0xff4444)]);
   }
 }
 
