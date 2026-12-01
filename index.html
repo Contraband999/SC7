@@ -453,12 +453,11 @@ input::placeholder{color:rgba(255,255,255,.22)}
   font-size:.5rem;font-weight:700;padding:1px 6px;border-radius:4px;
   letter-spacing:.03em;text-transform:uppercase
 }
-.trust-badge.tr-visitor{background:rgba(204,204,204,.1);color:#ccc;border:1px solid rgba(204,204,204,.2)}
-.trust-badge.tr-new{background:rgba(44,130,201,.1);color:#2c82c9;border:1px solid rgba(44,130,201,.25)}
-.trust-badge.tr-user{background:rgba(43,181,96,.1);color:#2bb560;border:1px solid rgba(43,181,96,.25)}
-.trust-badge.tr-known{background:rgba(226,135,67,.1);color:#e28743;border:1px solid rgba(226,135,67,.25)}
-.trust-badge.tr-trusted{background:rgba(130,80,230,.1);color:#a06aff;border:1px solid rgba(130,80,230,.25)}
-.trust-badge.tr-legend{background:rgba(130,80,230,.15);color:#c49aff;border:1px solid rgba(130,80,230,.3)}
+.trust-badge.trust-visitor{background:rgba(156,163,175,.15);color:#9ca3af;border:1px solid rgba(156,163,175,.25)}
+.trust-badge.trust-new{background:rgba(96,165,250,.12);color:#60a5fa;border:1px solid rgba(96,165,250,.25)}
+.trust-badge.trust-known{background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.25)}
+.trust-badge.trust-trusted{background:rgba(251,146,60,.12);color:#fb923c;border:1px solid rgba(251,146,60,.25)}
+.trust-badge.trust-veteran{background:rgba(192,132,252,.15);color:#c084fc;border:1px solid rgba(192,132,252,.3)}
 
 /* World / private chips */
 .world-chip{
@@ -685,7 +684,7 @@ input.shake{animation:quake .25s ease 2}
 .app-footer a{color:rgba(168,85,247,.3);text-decoration:none}
 .app-footer a:hover{color:var(--teal)}
 
-/* ══ v1.3.4 Operator Dashboard ══ */
+/* ══ v1.5.0 Operator Dashboard ══ */
 .op-dash-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .op-dash-card{text-align:center;padding:10px 6px;background:var(--panel);border-radius:8px;border:1px solid var(--border)}
 .op-dash-val{font-size:.8rem;font-weight:700;color:var(--teal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -903,7 +902,7 @@ input.shake{animation:quake .25s ease 2}
 .banned-title{font-size:1.2rem;font-weight:900;color:var(--red);text-align:center}
 .banned-sub{font-size:.72rem;color:var(--dim);text-align:center;max-width:320px;line-height:1.6}
 
-/* [v1.3.4] Light theme */
+/* [v1.5.0] Light theme */
 :root[data-theme="light"]{
   --bg:#f5f3fa;--bg2:#ebe7f5;--panel:rgba(100,50,200,.04);--panel2:rgba(100,50,200,.07);
   --glass:rgba(0,0,0,.025);--ink:#1a1430;--dim:rgba(40,30,70,.5);--mute:rgba(40,30,70,.2);
@@ -929,7 +928,7 @@ input.shake{animation:quake .25s ease 2}
 :root[data-theme="light"] body::before,:root[data-theme="light"] body::after,:root[data-theme="light"] .bg-glow-p,:root[data-theme="light"] .bg-glow-c,:root[data-theme="light"] .bg-scanlines{opacity:.3}
 :root[data-theme="light"] .scroll-top{background:rgba(255,255,255,.9);border-color:rgba(100,50,200,.15);box-shadow:0 4px 20px rgba(100,50,200,.12)}
 
-/* [v1.3.4] Scroll to top button */
+/* [v1.5.0] Scroll to top button */
 .scroll-top{
   position:fixed;bottom:24px;right:24px;z-index:50;
   width:40px;height:40px;border-radius:50%;border:1px solid rgba(168,85,247,.2);
@@ -942,11 +941,11 @@ input.shake{animation:quake .25s ease 2}
 .scroll-top:hover{transform:translateY(-2px);box-shadow:0 6px 30px rgba(168,85,247,.35)}
 .scroll-top.show{display:flex}
 
-/* [v1.3.4] Pulse animation for stat badges */
+/* [v1.5.0] Pulse animation for stat badges */
 @keyframes statPulse{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
 .stat-pulse{animation:statPulse .4s ease}
 
-/* [v1.3.4] Copy profile button in friend card */
+/* [v1.5.0] Copy profile button in friend card */
 .f-copy-profile{
   font-size:.42rem;padding:1px 5px;border-radius:3px;cursor:pointer;
   background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.2);color:var(--teal);
@@ -955,7 +954,7 @@ input.shake{animation:quake .25s ease 2}
 }
 .f-copy-profile:hover{background:rgba(168,85,247,.2)}
 
-/* [v1.3.4] Activity Heatmap */
+/* [v1.5.0] Activity Heatmap */
 .heatmap-grid{display:grid;grid-template-columns:40px repeat(24,1fr);gap:2px;font-size:.4rem}
 .heatmap-cell{aspect-ratio:1;border-radius:3px;min-width:0;position:relative;cursor:default}
 .heatmap-cell:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);background:var(--bg2);color:var(--ink);padding:2px 6px;border-radius:4px;font-size:.48rem;white-space:nowrap;z-index:10;border:1px solid var(--border);pointer-events:none}
@@ -980,7 +979,7 @@ input.shake{animation:quake .25s ease 2}
 .bar-ratio{font-size:.48rem;color:var(--teal);font-weight:600;font-family:'Space Grotesk',sans-serif;margin-left:8px;white-space:nowrap}
 .bar-ratio .ratio-dim{color:var(--dim);font-weight:400}
 
-/* ══ [v1.4.0] ACTIVITY ALERTS ══ */
+/* ══ [v1.5.0] ACTIVITY ALERTS ══ */
 .alert-toast{position:fixed;top:60px;right:16px;z-index:200;padding:10px 16px;border-radius:10px;background:rgba(8,6,26,.92);backdrop-filter:blur(16px);border:1px solid rgba(168,85,247,.35);box-shadow:0 8px 32px rgba(168,85,247,.25);font-size:.65rem;color:var(--ink);max-width:320px;animation:alertSlide .35s ease;pointer-events:auto;cursor:pointer}
 @keyframes alertSlide{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
 .alert-toast .alert-name{font-weight:700;color:var(--teal);font-family:'Space Grotesk',sans-serif}
@@ -1001,7 +1000,7 @@ input.shake{animation:quake .25s ease 2}
 .alert-cfg-toggle::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
 .alert-cfg-toggle.on::after{transform:translateX(14px)}
 
-/* ══ [v1.4.0] FRIEND GROUPS / TAGS ══ */
+/* ══ [v1.5.0] FRIEND GROUPS / TAGS ══ */
 .tag-badge{display:inline-block;font-size:.42rem;padding:1px 5px;border-radius:4px;font-weight:600;font-family:'JetBrains Mono',monospace;margin-right:3px;margin-top:2px;cursor:pointer;transition:opacity .15s}
 .tag-badge:hover{opacity:.8}
 .tag-manage-btn{font-size:.42rem;padding:1px 5px;border-radius:4px;cursor:pointer;background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.15);color:var(--mute);transition:background .15s}
@@ -1012,7 +1011,7 @@ input.shake{animation:quake .25s ease 2}
 .tag-chip{font-size:.45rem;padding:2px 8px;border-radius:6px;cursor:pointer;border:1px solid var(--border);color:var(--dim);transition:all .15s}
 .tag-chip.on{color:#fff}
 
-/* ══ [v1.4.0] SESSION SUMMARY ══ */
+/* ══ [v1.5.0] SESSION SUMMARY ══ */
 .session-summary-overlay{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
 .session-summary{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:24px;max-width:400px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .session-summary h3{font-size:.85rem;font-weight:800;color:var(--teal);margin:0 0 16px;font-family:'Space Grotesk',sans-serif}
@@ -1026,7 +1025,7 @@ input.shake{animation:quake .25s ease 2}
 .ss-close{margin-top:16px;width:100%;padding:10px;border-radius:10px;border:none;background:var(--teal);color:#fff;font-weight:700;font-size:.7rem;cursor:pointer}
 :root[data-theme="light"] .session-summary{background:#fff;border-color:rgba(124,58,237,.15)}
 
-/* ══ [v1.4.0] WORLD ANALYTICS TAB ══ */
+/* ══ [v1.5.0] WORLD ANALYTICS TAB ══ */
 .wa-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px}
 .wa-card h4{font-size:.65rem;font-weight:700;color:var(--teal);margin:0 0 8px;font-family:'Space Grotesk',sans-serif}
 .wa-bar-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:.55rem}
@@ -1039,20 +1038,122 @@ input.shake{animation:quake .25s ease 2}
 .wa-trend.up{color:var(--green);background:rgba(134,239,172,.1)}
 .wa-trend.down{color:var(--red);background:rgba(251,113,133,.1)}
 
-/* ══ [v1.4.0] DISCORD WEBHOOK ══ */
+/* ══ [v1.5.0] DISCORD WEBHOOK ══ */
 .discord-cfg{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:8px}
 .discord-cfg h4{font-size:.65rem;font-weight:700;color:#5865f2;margin:0 0 8px;font-family:'Space Grotesk',sans-serif}
 .discord-cfg input{width:100%;font-size:.55rem;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospace;margin-bottom:6px}
 .discord-cfg .dc-row{display:flex;gap:6px;align-items:center;margin-bottom:4px;font-size:.55rem}
 .discord-cfg .dc-test{font-size:.5rem;padding:4px 10px;border-radius:6px;border:1px solid #5865f2;background:rgba(88,101,242,.1);color:#5865f2;cursor:pointer;font-weight:600}
 .discord-cfg .dc-test:hover{background:rgba(88,101,242,.2)}
+
+/* ══ [v1.5.0] TRUST LEVEL BADGES ══ */
+.trust-badge{display:inline-block;font-size:.4rem;padding:1px 5px;border-radius:4px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:.03em;vertical-align:middle;line-height:1.6}
+.trust-visitor{background:rgba(156,163,175,.15);color:#9ca3af;border:1px solid rgba(156,163,175,.25)}
+.trust-new{background:rgba(96,165,250,.12);color:#60a5fa;border:1px solid rgba(96,165,250,.25)}
+.trust-known{background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.25)}
+.trust-trusted{background:rgba(251,146,60,.12);color:#fb923c;border:1px solid rgba(251,146,60,.25)}
+.trust-veteran{background:rgba(192,132,252,.12);color:#c084fc;border:1px solid rgba(192,132,252,.25)}
+:root[data-theme="light"] .trust-visitor{background:rgba(107,114,128,.08);color:#6b7280}
+:root[data-theme="light"] .trust-new{background:rgba(59,130,246,.08);color:#3b82f6}
+:root[data-theme="light"] .trust-known{background:rgba(16,185,129,.08);color:#059669}
+:root[data-theme="light"] .trust-trusted{background:rgba(234,88,12,.08);color:#ea580c}
+:root[data-theme="light"] .trust-veteran{background:rgba(147,51,234,.08);color:#9333ea}
+
+/* Platform icons inline */
+.plat-icon{display:inline-flex;align-items:center;gap:2px;font-size:.42rem;color:var(--dim);vertical-align:middle;margin-left:4px}
+.plat-icon svg{width:10px;height:10px;fill:currentColor;opacity:.7}
+
+/* ══ [v1.5.0] CALENDAR / ACTIVITY HISTORY ══ */
+.cal-wrap{padding:4px 0}
+.cal-header{display:flex;align-items:center;gap:8px;padding:6px 0 10px}
+.cal-header h3{font-size:.7rem;font-weight:700;color:var(--teal);font-family:'Space Grotesk',sans-serif;margin:0}
+.cal-nav{display:flex;gap:4px;margin-left:auto}
+.cal-nav button{background:var(--panel);border:1px solid var(--border);border-radius:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);font-size:.6rem;transition:background .15s}
+.cal-nav button:hover{background:var(--bg2)}
+.cal-month{font-size:.6rem;color:var(--ink);font-weight:600;font-family:'Space Grotesk',sans-serif;min-width:120px;text-align:center}
+
+/* Calendar grid */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:12px}
+.cal-dow{font-size:.4rem;color:var(--mute);text-align:center;padding:2px 0;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.cal-day{aspect-ratio:1;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.5rem;cursor:pointer;border:1px solid transparent;transition:all .15s;position:relative;min-width:0}
+.cal-day:hover{border-color:var(--teal3);background:rgba(192,132,252,.06)}
+.cal-day.today{border-color:var(--teal);background:rgba(192,132,252,.08)}
+.cal-day.selected{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:700}
+.cal-day.selected .cal-dot-row span{background:#fff}
+.cal-day.other-month{opacity:.3}
+.cal-day.has-data::after{content:'';position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--teal)}
+.cal-day.has-data.selected::after{background:#fff}
+.cal-dot-row{display:flex;gap:2px;margin-top:1px}
+.cal-dot-row span{width:3px;height:3px;border-radius:50%;background:var(--teal)}
+
+/* Day detail view */
+.cal-detail{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:4px}
+.cal-detail-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.cal-detail-date{font-size:.7rem;font-weight:700;color:var(--teal);font-family:'Space Grotesk',sans-serif}
+.cal-detail-count{font-size:.48rem;color:var(--dim);font-family:'JetBrains Mono',monospace}
+
+/* Event filters */
+.cal-filters{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.cal-filter-chip{font-size:.42rem;padding:2px 7px;border-radius:5px;cursor:pointer;border:1px solid var(--border);color:var(--dim);transition:all .15s;font-weight:600}
+.cal-filter-chip:hover{border-color:var(--teal3)}
+.cal-filter-chip.active{background:var(--teal);border-color:var(--teal);color:#fff}
+
+/* Event card */
+.cal-event{display:flex;gap:8px;padding:8px;border-radius:8px;background:var(--bg);border:1px solid var(--border);margin-bottom:4px;transition:background .15s;cursor:pointer}
+.cal-event:hover{background:var(--bg2)}
+.cal-event-icon{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:.55rem;flex-shrink:0}
+.cal-event-icon.ev-online{background:rgba(134,239,172,.12);color:var(--green)}
+.cal-event-icon.ev-offline{background:rgba(251,113,133,.12);color:var(--red)}
+.cal-event-icon.ev-join{background:rgba(192,132,252,.12);color:var(--teal)}
+.cal-event-icon.ev-leave{background:rgba(129,140,248,.12);color:#818cf8}
+.cal-event-icon.ev-status{background:rgba(251,191,36,.12);color:var(--amber)}
+.cal-event-icon.ev-avatar{background:rgba(232,121,249,.12);color:var(--purple)}
+.cal-event-icon.ev-platform{background:rgba(96,165,250,.12);color:#60a5fa}
+.cal-event-icon.ev-statusmsg{background:rgba(251,191,36,.08);color:var(--amber)}
+.cal-event-icon.ev-bio{background:rgba(52,211,153,.12);color:#34d399}
+.cal-event-icon.ev-snapshot{background:rgba(192,132,252,.08);color:var(--teal)}
+.cal-event-body{flex:1;min-width:0}
+.cal-event-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cal-event-name{font-size:.58rem;font-weight:700;color:var(--teal);font-family:'Space Grotesk',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-event-text{font-size:.52rem;color:var(--ink);margin-top:2px;line-height:1.4}
+.cal-event-time{font-size:.42rem;color:var(--mute);font-family:'JetBrains Mono',monospace;margin-top:2px}
+.cal-event-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.cal-event-meta .meta-tag{font-size:.4rem;padding:1px 5px;border-radius:3px;background:rgba(192,132,252,.06);border:1px solid rgba(192,132,252,.12);color:var(--dim)}
+
+/* Expanded event detail */
+.cal-event-expand{margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:.5rem;color:var(--dim);line-height:1.5}
+.cal-event-expand .detail-row{display:flex;gap:6px;padding:2px 0}
+.cal-event-expand .detail-label{color:var(--mute);min-width:65px;font-weight:600}
+.cal-event-expand .detail-val{color:var(--ink)}
+
+/* Session duration badge */
+.session-dur{display:inline-flex;align-items:center;gap:3px;font-size:.42rem;padding:1px 6px;border-radius:4px;background:rgba(134,239,172,.08);border:1px solid rgba(134,239,172,.15);color:var(--green);font-family:'JetBrains Mono',monospace;font-weight:600}
+.session-dur svg{width:9px;height:9px;fill:var(--green);opacity:.7}
+
+/* Stats summary row */
+.cal-stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.cal-stat{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px 10px;text-align:center;flex:1;min-width:60px}
+.cal-stat-val{font-size:.85rem;font-weight:800;font-family:'Space Grotesk',sans-serif;color:var(--teal)}
+.cal-stat-label{font-size:.4rem;color:var(--dim);margin-top:1px;text-transform:uppercase;letter-spacing:.04em}
+
+/* Friend filter in calendar */
+.cal-friend-filter{display:flex;gap:4px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x mandatory}
+.cal-friend-chip{font-size:.42rem;padding:2px 8px;border-radius:6px;cursor:pointer;border:1px solid var(--border);color:var(--dim);white-space:nowrap;scroll-snap-align:start;transition:all .15s;flex-shrink:0}
+.cal-friend-chip:hover{border-color:var(--teal3)}
+.cal-friend-chip.active{background:var(--teal);border-color:var(--teal);color:#fff}
+
+:root[data-theme="light"] .cal-event{background:#fff;border-color:rgba(124,58,237,.1)}
+:root[data-theme="light"] .cal-detail{background:#fff;border-color:rgba(124,58,237,.1)}
+:root[data-theme="light"] .cal-day:hover{background:rgba(124,58,237,.04)}
+:root[data-theme="light"] .cal-day.today{border-color:rgba(124,58,237,.4);background:rgba(124,58,237,.04)}
+:root[data-theme="light"] .cal-stat{background:#fff;border-color:rgba(124,58,237,.1)}
 </style>
 </head>
 <body>
 <div class="bg-glow-p"></div>
 <div class="bg-glow-c"></div>
 <div class="bg-scanlines"></div>
-<!-- [v1.3.4] Scroll to top -->
+<!-- [v1.5.0] Scroll to top -->
 <button class="scroll-top" id="scrollTopBtn" title="Scroll to top">↑</button>
 
 <!-- ══ ACCESS CODE VIEW ══ -->
@@ -1078,7 +1179,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.3.4</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.5.0</div>
     </div>
 
     <!-- Credential form -->
@@ -1195,7 +1296,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.4.0</span>
+        <span class="ver-tag">v1.5.0</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1217,7 +1318,7 @@ input.shake{animation:quake .25s ease 2}
       <div class="stat-tile" style="border-color:rgba(130,80,230,.15)"><div class="s-val" style="color:var(--purple)" id="statWorlds">—</div><div class="s-label">Worlds</div></div>
     </div>
     <div class="status-dist" id="statusDist"></div>
-    <!-- [v1.3.4] Quick tools bar -->
+    <!-- [v1.5.0] Quick tools bar -->
     <div style="display:flex;gap:5px;flex-wrap:wrap;padding:4px 0 8px;align-items:center">
       <button class="btn-sm" id="exportFriendsCsvBtn" style="font-size:.5rem" title="Export friends to CSV">📥 Export CSV</button>
       <button class="btn-sm" id="refreshIntervalBtn" style="font-size:.5rem" title="Change auto-refresh interval">⏱ <span id="refreshIntervalLabel">30s</span></button>
@@ -1248,6 +1349,7 @@ input.shake{animation:quake .25s ease 2}
         <div class="ftab" data-f="heatmap">🔥 Heatmap</div>
         <div class="ftab" data-f="analytics">📉 Analytics</div>
         <div class="ftab" data-f="groups">🏷 Groups</div>
+        <div class="ftab" data-f="calendar">📆 Calendar</div>
       </div>
       <button class="sort-btn" id="sortBtn" title="Change sort order">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M3 12h12M3 18h6"/></svg>
@@ -1286,7 +1388,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.3.4</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.5.0</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1294,7 +1396,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.3.4<br>
+      SC7 Activity Logger &bull; v1.5.0<br>
       Built for VRChat companion tracking
       <div class="puro-brand">
         <div class="puro-logo">P</div>
@@ -1310,7 +1412,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.4.0</span>
+        <span class="ver-tag">v1.5.0</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1456,7 +1558,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Activity Dashboard -->
+    <!-- [v1.5.0] Activity Dashboard -->
     <div class="op-section">
       <div class="op-sec-head"><h3>📊 Activity Dashboard</h3></div>
       <div class="op-sec-body">
@@ -1472,7 +1574,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] MOTD -->
+    <!-- [v1.5.0] MOTD -->
     <div class="op-section">
       <div class="op-sec-head"><h3>📋 Message of the Day</h3></div>
       <div class="op-sec-body">
@@ -1488,7 +1590,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Maintenance Mode -->
+    <!-- [v1.5.0] Maintenance Mode -->
     <div class="op-section">
       <div class="op-sec-head"><h3>🔧 Maintenance Mode</h3></div>
       <div class="op-sec-body">
@@ -1508,7 +1610,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Quick User Lookup -->
+    <!-- [v1.5.0] Quick User Lookup -->
     <div class="op-section">
       <div class="op-sec-head"><h3>🔍 User Lookup</h3></div>
       <div class="op-sec-body">
@@ -1521,7 +1623,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Activity Export -->
+    <!-- [v1.5.0] Activity Export -->
     <div class="op-section">
       <div class="op-sec-head"><h3>📥 Data Export</h3></div>
       <div class="op-sec-body">
@@ -1536,7 +1638,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Rate Limit Monitor -->
+    <!-- [v1.5.0] Rate Limit Monitor -->
     <div class="op-section">
       <div class="op-sec-head"><h3>⚡ API Rate Limits</h3></div>
       <div class="op-sec-body">
@@ -1544,7 +1646,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Operator Audit Log -->
+    <!-- [v1.5.0] Operator Audit Log -->
     <div class="op-section">
       <div class="op-sec-head"><h3>📜 Audit Log</h3><span class="sec-count" id="auditCount">0</span></div>
       <div class="op-sec-body">
@@ -1554,7 +1656,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Firebase Stats -->
+    <!-- [v1.5.0] Firebase Stats -->
     <div class="op-section">
       <div class="op-sec-head"><h3>🗄️ Storage Stats</h3></div>
       <div class="op-sec-body">
@@ -1566,7 +1668,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Login Log Viewer -->
+    <!-- [v1.5.0] Login Log Viewer -->
     <div class="op-section">
       <div class="op-sec-head"><h3>📋 Login History</h3><span class="badge" id="loginLogCount">0</span></div>
       <div class="op-sec-body">
@@ -1578,7 +1680,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
     </div>
 
-    <!-- [v1.3.4] Ban List Manager -->
+    <!-- [v1.5.0] Ban List Manager -->
     <div class="op-section">
       <div class="op-sec-head"><h3>🚫 Ban Manager</h3><span class="badge" id="banCount">0</span></div>
       <div class="op-sec-body">
@@ -1808,12 +1910,12 @@ var _bannedUsers = {};
 var _friendNotes = {};
 var _lastOnlineMap = {}; // track last-seen timestamps
 
-// ══ [v1.4.0] ACTIVITY ALERTS ══
+// ══ [v1.5.0] ACTIVITY ALERTS ══
 var _activityAlerts = {}; // {friendId: {online:bool, world:bool, worldId:string|null}}
 try{ _activityAlerts = JSON.parse(localStorage.getItem('sc7_alerts')||'{}'); }catch(e){}
 function saveAlerts(){ try{ localStorage.setItem('sc7_alerts', JSON.stringify(_activityAlerts)); }catch(e){} }
 
-// ══ [v1.4.0] FRIEND GROUPS / TAGS ══
+// ══ [v1.5.0] FRIEND GROUPS / TAGS ══
 var _friendTags = {}; // {friendId: ['close friends','work',...]}
 var _tagColors = {}; // {tagName: '#hex'}
 var _tagFilter = ''; // current tag filter in groups view
@@ -1837,17 +1939,17 @@ function getAllTags(){
   return Object.keys(set).sort();
 }
 
-// ══ [v1.4.0] SESSION SUMMARY ══
+// ══ [v1.5.0] SESSION SUMMARY ══
 var _sessionStart = Date.now();
 var _sessionOnlineLog = {}; // {friendId: [{came:ts, went:ts|null}]}
 var _sessionEventCount = 0;
 
-// ══ [v1.4.0] WORLD ANALYTICS ══
+// ══ [v1.5.0] WORLD ANALYTICS ══
 var _worldVisitHistory = {}; // {worldId: {name:str, visits:[{ts,friendId,friendName}]}}
 try{ _worldVisitHistory = JSON.parse(localStorage.getItem('sc7_worldhist')||'{}'); }catch(e){}
 function saveWorldHistory(){ try{ localStorage.setItem('sc7_worldhist', JSON.stringify(_worldVisitHistory)); }catch(e){} }
 
-// ══ [v1.4.0] DISCORD WEBHOOK ══
+// ══ [v1.5.0] DISCORD WEBHOOK ══
 var _discordWebhook = '';
 var _discordEnabled = false;
 var _discordEvents = {online:true, offline:true, join:true, leave:false};
@@ -1903,15 +2005,15 @@ function statusLabel(f){
 // [CHANGE] Trust rank detection
 function trustRank(f){
   var tags = f.tags || [];
-  if(tags.indexOf('system_legend')>=0) return {cls:'tr-legend',label:'Trusted'};
-  if(tags.indexOf('system_trust_legend')>=0) return {cls:'tr-legend',label:'Trusted'};
-  if(tags.indexOf('system_trust_veteran')>=0) return {cls:'tr-trusted',label:'Trusted'};
-  if(tags.indexOf('system_trust_trusted')>=0) return {cls:'tr-trusted',label:'Trusted'};
-  if(tags.indexOf('system_trust_known')>=0) return {cls:'tr-known',label:'Known'};
-  if(tags.indexOf('system_trust_intermediate')>=0) return {cls:'tr-known',label:'Known'};
-  if(tags.indexOf('system_trust_basic')>=0) return {cls:'tr-user',label:'User'};
-  if(tags.indexOf('system_probable_troll')>=0) return {cls:'tr-new',label:'Visitor'};
-  return {cls:'tr-new',label:'New User'};
+  if(tags.indexOf('system_legend')>=0) return {cls:'trust-veteran',label:'Veteran',level:5};
+  if(tags.indexOf('system_trust_legend')>=0) return {cls:'trust-veteran',label:'Veteran',level:5};
+  if(tags.indexOf('system_trust_veteran')>=0) return {cls:'trust-veteran',label:'Veteran',level:5};
+  if(tags.indexOf('system_trust_trusted')>=0) return {cls:'trust-trusted',label:'Trusted',level:4};
+  if(tags.indexOf('system_trust_known')>=0) return {cls:'trust-known',label:'Known',level:3};
+  if(tags.indexOf('system_trust_intermediate')>=0) return {cls:'trust-known',label:'Known',level:3};
+  if(tags.indexOf('system_trust_basic')>=0) return {cls:'trust-new',label:'New User',level:2};
+  if(tags.indexOf('system_probable_troll')>=0) return {cls:'trust-visitor',label:'Visitor',level:1};
+  return {cls:'trust-visitor',label:'Visitor',level:1};
 }
 
 // [CHANGE] Platform detection
@@ -1921,6 +2023,13 @@ function platformLabel(f){
   if(p.indexOf('android')>=0||p.indexOf('quest')>=0) return 'Quest';
   if(p.indexOf('ios')>=0) return 'iOS';
   if(p.indexOf('web')>=0) return 'Web';
+  return '';
+}
+function platformIcon(p){
+  if(p==='PC') return '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+  if(p==='Quest') return '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><rect x="1" y="6" width="22" height="12" rx="4"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/></svg>';
+  if(p==='iOS') return '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 18h.01"/></svg>';
+  if(p==='Web') return '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
   return '';
 }
 
@@ -2338,7 +2447,7 @@ function detectChanges(friends){
       if(nowOnline){
         logAndCount(f.id, {icon:'+', type:'online', text:'Came online', ts:ts});
         playNotifSound();
-        // [v1.4.0] Activity alerts + session tracking + discord
+        // [v1.5.0] Activity alerts + session tracking + discord
         checkActivityAlerts(f.id, 'online', 'Came online');
         trackSessionOnline(f.id, ts);
         _sessionEventCount++;
@@ -2351,7 +2460,7 @@ function detectChanges(friends){
           logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', ts:ts});
           sendDiscordWebhook(f.displayName||f.username, 'offline', 'Went offline');
         }
-        // [v1.4.0] Session tracking
+        // [v1.5.0] Session tracking
         trackSessionOffline(f.id, ts);
         _sessionEventCount++;
         _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat};
@@ -2369,7 +2478,7 @@ function detectChanges(friends){
           var mates = companionsAt(friends, loc, f.id);
           var withTxt = mates.length ? ' — with '+mates.map(function(m){return m.name;}).join(', ') : '';
           logAndCount(f.id, {icon:'~', type:'join', text:'Joined '+resolved.label+withTxt, sub:mates.length?('With: '+mates.map(function(m){return m.name;}).join(', ')):null, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, companions:mates, ts:ts});
-          // [v1.4.0] Activity alerts + world analytics + discord
+          // [v1.5.0] Activity alerts + world analytics + discord
           checkActivityAlerts(f.id, 'join', 'Joined '+resolved.label);
           recordWorldVisit(resolved.worldId, resolved.worldName, f.id, f.displayName||f.username);
           _sessionEventCount++;
@@ -2568,35 +2677,40 @@ function renderFriends(){
     renderWorldPopularity(list);
     return;
   }
-  // [v1.3.4] Timeline view
+  // [v1.5.0] Timeline view
   if(_filter==='timeline'){
     renderTimeline(list);
     return;
   }
-  // [v1.3.4] Activity Heatmap view
+  // [v1.5.0] Activity Heatmap view
   if(_filter==='heatmap'){
     renderHeatmap(list);
     return;
   }
-  // [v1.4.0] World Analytics view
+  // [v1.5.0] World Analytics view
   if(_filter==='analytics'){
     renderAnalyticsView(list);
     return;
   }
-  // [v1.4.0] Friend Groups view
+  // [v1.5.0] Friend Groups view
   if(_filter==='groups'){
     renderGroupsView(list);
     return;
   }
+  // [v1.5.0] Calendar / Activity History view
+  if(_filter==='calendar'){
+    renderCalendarView(list);
+    return;
+  }
 
-  // [v1.3.4] Update extra stats
+  // [v1.5.0] Update extra stats
   updateExtraStats();
 
   var arr = _friends.filter(function(f){
     if(_filter==='online' && !isOnline(f)) return false;
     if(_filter==='offline' && isOnline(f)) return false;
     if(_filter==='favorites' && !_favorites[f.id]) return false;
-    // [v1.3.4] Platform filters
+    // [v1.5.0] Platform filters
     if(_filter==='pc' && platformLabel(f)!=='PC') return false;
     if(_filter==='quest' && platformLabel(f)!=='Quest') return false;
     if(q && f.displayName.toLowerCase().indexOf(q)<0) return false;
@@ -2716,7 +2830,7 @@ function renderFriends(){
           '</div>'+
           (renderTagBadges(f.id)?'<div style="margin-top:1px">'+renderTagBadges(f.id)+'</div>':'')+
           '<div class="f-sub">'+subLine(f)+lastLoginChip+
-            (plat?' <span class="plat-badge">'+plat+'</span>':'')+
+            (plat?' <span class="plat-badge">'+platformIcon(plat)+' '+plat+'</span>':'')+
             ' <span class="trust-badge '+tr.cls+'">'+tr.label+'</span>'+
             instanceBadge+
           '</div>'+
@@ -3292,7 +3406,7 @@ function onLoginOk(userData){
   _me=userData;
   try{
     localStorage.setItem('sc7_cookie',_authCookie);
-    // [v1.3.4] Save credentials for auto-relogin when cookie expires
+    // [v1.5.0] Save credentials for auto-relogin when cookie expires
     if(_pendingUser&&_pendingPass){
       localStorage.setItem('sc7_cred', btoa(unescape(encodeURIComponent(_pendingUser+'::'+_pendingPass))));
     }
@@ -3331,7 +3445,7 @@ function onLoginOk(userData){
 
 // ══ SIGN OUT ══
 document.getElementById('signOutBtn').addEventListener('click', function(){
-  // [v1.4.0] Show session summary before signing out
+  // [v1.5.0] Show session summary before signing out
   if(_sessionEventCount > 0 || Object.keys(_sessionOnlineLog).length > 0){
     showSessionSummary();
     // Add a "Sign Out" button to the summary overlay
@@ -3375,7 +3489,7 @@ function doSignOut(){
   document.getElementById('twoFaWrap').style.display='none';
   _needs2fa=false;
   document.title = 'SC7';
-  // [v1.4.0] Reset session tracking
+  // [v1.5.0] Reset session tracking
   _sessionStart = Date.now();
   _sessionOnlineLog = {};
   _sessionEventCount = 0;
@@ -3617,7 +3731,7 @@ document.getElementById('friendsList').addEventListener('click', function(e){
     }catch(ex){ toast('Could not copy','255,100,100'); }
     return;
   }
-  // [v1.3.4] Copy VRC profile link
+  // [v1.5.0] Copy VRC profile link
   var profBtn = e.target.closest('.f-copy-profile');
   if(profBtn){
     e.stopPropagation();
@@ -3628,7 +3742,7 @@ document.getElementById('friendsList').addEventListener('click', function(e){
     }catch(ex){ toast('Could not copy','255,100,100'); }
     return;
   }
-  // [v1.4.0] Tag manager button
+  // [v1.5.0] Tag manager button
   var tagBtn = e.target.closest('.tag-manage-btn');
   if(tagBtn){
     e.stopPropagation();
@@ -3681,7 +3795,7 @@ document.addEventListener('keydown', function(e){
 });
 
 // ══ [v1.2.2] COUNTDOWN TIMER ══
-var _refreshTarget = 30; // [v1.3.4] configurable via quick tools
+var _refreshTarget = 30; // [v1.5.0] configurable via quick tools
 function startCountdown(){
   clearInterval(_countdownTimer);
   _countdownSec = _refreshTarget;
@@ -4151,7 +4265,7 @@ loadOpData = function(){ _origLoadOpData(); loadOpBans(); loadOpComms(); loadOpC
 ensureAnonAuth();
 // [v1.2.2] Check kill switch on page load
 checkDisabled();
-// [v1.3.4] Auto-relogin helper
+// [v1.5.0] Auto-relogin helper
 function tryAutoRelogin(){
   var cred='';
   try{ cred=localStorage.getItem('sc7_cred')||''; }catch(e){}
@@ -4196,7 +4310,7 @@ function tryAutoRelogin(){
   }).catch(function(){ _authCookie=''; tryAutoRelogin(); });
 })();
 // ══════════════════════════════════════════════════════════
-// [v1.3.4] NEW FEATURES
+// [v1.5.0] NEW FEATURES
 // ══════════════════════════════════════════════════════════
 
 // ── Session Uptime ──
@@ -4708,7 +4822,7 @@ function updateRateLimitDisplay(){
 var _origLoadOpData2 = loadOpData;
 loadOpData = function(){ _origLoadOpData2(); loadMotd(); checkMaintenance(); loadOpDashboard(); loadBanList(); };
 
-// ══ [v1.3.4] LOGIN LOG VIEWER ══
+// ══ [v1.5.0] LOGIN LOG VIEWER ══
 (function(){
   var loadBtn = document.getElementById('loadLoginLogBtn');
   var clearBtn = document.getElementById('clearLoginLogBtn');
@@ -4755,7 +4869,7 @@ loadOpData = function(){ _origLoadOpData2(); loadMotd(); checkMaintenance(); loa
   });
 })();
 
-// ══ [v1.3.4] BAN LIST MANAGER ══
+// ══ [v1.5.0] BAN LIST MANAGER ══
 var _banList = {};
 function loadBanList(){
   fetch(fbUrl('sc7/bans')).then(function(r){return r.json();}).then(function(data){
@@ -4807,7 +4921,7 @@ function unbanUser(key){
   });
 })();
 
-// ══ [v1.3.4] CHECK BAN ON LOGIN ══
+// ══ [v1.5.0] CHECK BAN ON LOGIN ══
 var _origOnLoginOk = onLoginOk;
 onLoginOk = function(userData){
   // Check if user is banned before allowing login
@@ -4839,7 +4953,7 @@ onLoginOk = function(userData){
   }).catch(function(){ _origOnLoginOk(userData); });
 };
 
-// ══ [v1.3.4] THEME TOGGLE ══
+// ══ [v1.5.0] THEME TOGGLE ══
 var _theme = 'dark';
 try{ _theme = localStorage.getItem('sc7_theme')||'dark'; }catch(e){}
 document.documentElement.setAttribute('data-theme', _theme);
@@ -4864,7 +4978,7 @@ document.documentElement.setAttribute('data-theme', _theme);
   btn.addEventListener('click', function(){ location.reload(); });
 })();
 
-// ══ [v1.3.4] ACTIVITY HEATMAP ══
+// ══ [v1.5.0] ACTIVITY HEATMAP ══
 function renderHeatmap(list){
   list.innerHTML='<div class="skel" style="width:60%;margin-bottom:4px"></div>';
   var days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -4943,7 +5057,7 @@ function updateExtraStats(){
   try{ document.getElementById('statWorlds').textContent = Object.keys(worldSet).length; }catch(e){}
 }
 
-// ══ [v1.3.4] SCROLL TO TOP ══
+// ══ [v1.5.0] SCROLL TO TOP ══
 (function(){
   var btn = document.getElementById('scrollTopBtn');
   if(!btn) return;
@@ -4956,7 +5070,7 @@ function updateExtraStats(){
   });
 })();
 
-// ══ [v1.3.4] PAGE TITLE WITH ONLINE COUNT ══
+// ══ [v1.5.0] PAGE TITLE WITH ONLINE COUNT ══
 var _origRenderFriends2 = renderFriends;
 renderFriends = function(){
   _origRenderFriends2.apply(this, arguments);
@@ -4964,7 +5078,7 @@ renderFriends = function(){
   document.title = onCount > 0 ? '('+onCount+') SC7' : 'SC7';
 };
 
-// ══ [v1.3.4] STAT PULSE ON EVENT ══
+// ══ [v1.5.0] STAT PULSE ON EVENT ══
 var _origLogAndCount = logAndCount;
 logAndCount = function(friendId, entry){
   _origLogAndCount(friendId, entry);
@@ -5080,7 +5194,7 @@ renderFriends = function(){
   }, 30000);
 })();
 
-// ══ [v1.4.0] ACTIVITY ALERT SYSTEM ══
+// ══ [v1.5.0] ACTIVITY ALERT SYSTEM ══
 function showAlertToast(friendName, detail){
   var el = document.createElement('div');
   el.className = 'alert-toast';
@@ -5168,7 +5282,7 @@ function openAlertConfig(){
 
 document.getElementById('alertCfgBtn').addEventListener('click', openAlertConfig);
 
-// ══ [v1.4.0] FRIEND GROUPS / TAGS ══
+// ══ [v1.5.0] FRIEND GROUPS / TAGS ══
 function getTagsForFriend(fid){ return _friendTags[fid] || []; }
 
 function addTagToFriend(fid, tag){
@@ -5267,7 +5381,338 @@ function renderGroupsView(list){
   });
 }
 
-// ══ [v1.4.0] SESSION SUMMARY ══
+// ══ [v1.5.0] CALENDAR / ACTIVITY HISTORY VIEW ══
+var _calMonth = new Date().getMonth();
+var _calYear = new Date().getFullYear();
+var _calSelectedDate = null;
+var _calFilterType = '';
+var _calFilterFriend = '';
+var _calExpanded = {};
+var _logCache = {};
+
+function renderCalendarView(list){
+  var html = '<div class="cal-wrap">';
+  html += '<div class="cal-header">';
+  html += '<h3 style="margin:0;font-size:.7rem">📆 Activity Calendar</h3>';
+  html += '<div class="cal-nav">';
+  html += '<button id="calPrev" title="Previous month">◄</button>';
+  html += '<span class="cal-month" id="calMonthLabel"></span>';
+  html += '<button id="calNext" title="Next month">►</button>';
+  html += '<button id="calToday" style="font-size:.42rem;width:auto;padding:2px 8px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--fg);cursor:pointer">Today</button>';
+  html += '</div></div>';
+  html += '<div class="cal-grid" id="calGrid"></div>';
+  html += '<div id="calDetail"></div>';
+  html += '</div>';
+  list.innerHTML = html;
+
+  document.getElementById('calPrev').onclick = function(){
+    _calMonth--; if(_calMonth<0){_calMonth=11;_calYear--;}
+    _calSelectedDate=null; buildCalGrid();
+  };
+  document.getElementById('calNext').onclick = function(){
+    _calMonth++; if(_calMonth>11){_calMonth=0;_calYear++;}
+    _calSelectedDate=null; buildCalGrid();
+  };
+  document.getElementById('calToday').onclick = function(){
+    var now=new Date(); _calMonth=now.getMonth(); _calYear=now.getFullYear();
+    _calSelectedDate=fmtDateKey(now); buildCalGrid(); loadDayDetail(_calSelectedDate);
+  };
+
+  _logCache = {};
+  buildCalGrid();
+  _calSelectedDate = fmtDateKey(new Date());
+  loadDayDetail(_calSelectedDate);
+}
+
+function fmtDateKey(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+function buildCalGrid(){
+  var grid=document.getElementById('calGrid'), label=document.getElementById('calMonthLabel');
+  if(!grid||!label) return;
+  var mNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  label.textContent=mNames[_calMonth]+' '+_calYear;
+  var first=new Date(_calYear,_calMonth,1).getDay();
+  var days=new Date(_calYear,_calMonth+1,0).getDate();
+  var today=fmtDateKey(new Date());
+  var mp=_calYear+'-'+String(_calMonth+1).padStart(2,'0');
+
+  // Count events per day from cache
+  var dayCount={};
+  Object.keys(_logCache).forEach(function(fid){
+    var logs=_logCache[fid]; if(!logs) return;
+    Object.keys(logs).forEach(function(k){
+      var e=logs[k]; if(!e||!e.ts) return;
+      var dk=e.ts.substring(0,10);
+      if(dk.substring(0,7)===mp) dayCount[dk]=(dayCount[dk]||0)+1;
+    });
+  });
+
+  var h='';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function(d){ h+='<div class="cal-dow">'+d+'</div>'; });
+  var prev=new Date(_calYear,_calMonth,0).getDate();
+  for(var i=first-1;i>=0;i--) h+='<div class="cal-day other-month">'+(prev-i)+'</div>';
+  for(var d=1;d<=days;d++){
+    var dk=_calYear+'-'+String(_calMonth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    var c='cal-day';
+    if(dk===today) c+=' today';
+    if(dk===_calSelectedDate) c+=' selected';
+    if(dayCount[dk]) c+=' has-data';
+    var dots='';
+    if(dayCount[dk]){
+      var n=dayCount[dk]>20?4:dayCount[dk]>10?3:dayCount[dk]>3?2:1;
+      dots='<div class="cal-dot-row">'; for(var x=0;x<n;x++) dots+='<span></span>'; dots+='</div>';
+    }
+    h+='<div class="'+c+'" data-date="'+dk+'">'+d+dots+'</div>';
+  }
+  var total=first+days, rem=total%7===0?0:7-(total%7);
+  for(var i=1;i<=rem;i++) h+='<div class="cal-day other-month">'+i+'</div>';
+  grid.innerHTML=h;
+
+  grid.querySelectorAll('.cal-day:not(.other-month)').forEach(function(cell){
+    cell.onclick=function(){
+      var date=this.getAttribute('data-date');
+      _calSelectedDate=date;
+      grid.querySelectorAll('.cal-day').forEach(function(c){c.classList.remove('selected');});
+      this.classList.add('selected');
+      _calFilterType=''; _calFilterFriend=''; _calExpanded={};
+      loadDayDetail(date);
+    };
+  });
+}
+
+function ensureLogCache(){
+  if(Object.keys(_logCache).length>0) return Promise.resolve();
+  var proms=_friends.slice(0,80).map(function(f){
+    return fbGetLog(f.id).then(function(data){
+      if(data&&typeof data==='object') _logCache[f.id]=data;
+    }).catch(function(){});
+  });
+  return Promise.all(proms);
+}
+
+function loadDayDetail(dateKey){
+  var detail=document.getElementById('calDetail');
+  if(!detail) return;
+  detail.innerHTML='<div style="text-align:center;padding:16px;color:var(--dim);font-size:.5rem">Loading activity…</div>';
+
+  ensureLogCache().then(function(){
+    var allEv=[], friendMap={};
+
+    Object.keys(_logCache).forEach(function(fid){
+      var logs=_logCache[fid]; if(!logs) return;
+      var friend=_friends.find(function(f){return f.id===fid;});
+      Object.keys(logs).forEach(function(k){
+        var e=logs[k]; if(!e||!e.ts) return;
+        if(e.ts.substring(0,10)!==dateKey) return;
+        e._fn=friend?(friend.displayName||friend.username||fid):fid;
+        e._fid=fid;
+        e._ft=friend?friend.currentAvatarThumbnailImageUrl:'';
+        e._tr=friend?trustRank(friend):{cls:'trust-visitor',label:'Visitor',level:1};
+        e._pl=friend?platformLabel(friend):'';
+        allEv.push(e);
+        friendMap[fid]=e._fn;
+      });
+    });
+
+    // Add live presence snapshots for today
+    if(dateKey===fmtDateKey(new Date())){
+      Object.keys(_presence).forEach(function(fid){
+        var p=_presence[fid]; if(!p||!p.online) return;
+        var friend=_friends.find(function(f){return f.id===fid;});
+        if(!friend) return;
+        var has=allEv.some(function(e){return e._fid===fid;});
+        if(!has){
+          allEv.push({
+            type:'snapshot', text:'Currently online'+(p.resolved&&!p.resolved.special?' in '+p.resolved.label:''),
+            ts:new Date().toISOString(),
+            _fn:friend.displayName||friend.username||fid, _fid:fid,
+            _ft:friend.currentAvatarThumbnailImageUrl||'',
+            _tr:trustRank(friend), _pl:platformLabel(friend),
+            world:p.resolved&&!p.resolved.special?{name:p.resolved.label||p.resolved.worldName}:null,
+            instanceType:p.resolved?p.resolved.type:null
+          });
+          friendMap[fid]=friend.displayName||fid;
+        }
+      });
+    }
+
+    // Apply filters
+    var filtered=allEv;
+    if(_calFilterType) filtered=filtered.filter(function(e){return e.type===_calFilterType;});
+    if(_calFilterFriend) filtered=filtered.filter(function(e){return e._fid===_calFilterFriend;});
+    filtered.sort(function(a,b){return new Date(b.ts)-new Date(a.ts);});
+
+    // Compute session durations
+    var sess=calcSessions(allEv);
+
+    // Build UI
+    var dObj=new Date(dateKey+'T12:00:00');
+    var dNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    var mNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var uniqueF=Object.keys(friendMap).length;
+    var typeCount={}; allEv.forEach(function(e){typeCount[e.type]=(typeCount[e.type]||0)+1;});
+
+    var h='<div class="cal-detail">';
+    h+='<div class="cal-detail-header">';
+    h+='<span class="cal-detail-date">'+dNames[dObj.getDay()]+', '+mNames[dObj.getMonth()]+' '+dObj.getDate()+'</span>';
+    h+='<span class="cal-detail-count">'+allEv.length+' event'+(allEv.length!==1?'s':'')+'</span>';
+    h+='</div>';
+
+    // Stats row
+    h+='<div class="cal-stats">';
+    h+='<div class="cal-stat"><div class="cal-stat-val">'+allEv.length+'</div><div class="cal-stat-label">Events</div></div>';
+    h+='<div class="cal-stat"><div class="cal-stat-val">'+uniqueF+'</div><div class="cal-stat-label">Friends</div></div>';
+    h+='<div class="cal-stat"><div class="cal-stat-val">'+(typeCount.online||0)+'</div><div class="cal-stat-label">Came On</div></div>';
+    h+='<div class="cal-stat"><div class="cal-stat-val">'+(typeCount.join||0)+'</div><div class="cal-stat-label">Joins</div></div>';
+    h+='</div>';
+
+    // Friend filter chips
+    if(uniqueF>1){
+      h+='<div class="cal-friend-filter">';
+      h+='<div class="cal-friend-chip'+(!_calFilterFriend?' active':'')+'" data-fid="">All Friends</div>';
+      Object.keys(friendMap).sort(function(a,b){return friendMap[a].localeCompare(friendMap[b]);}).forEach(function(fid){
+        h+='<div class="cal-friend-chip'+(_calFilterFriend===fid?' active':'')+'" data-fid="'+esc(fid)+'">'+esc(friendMap[fid])+'</div>';
+      });
+      h+='</div>';
+    }
+
+    // Event type filter chips
+    var etypes=[
+      {t:'',l:'All',i:''},
+      {t:'online',l:'Online',i:'🟢'},{t:'offline',l:'Offline',i:'🔴'},
+      {t:'join',l:'Join',i:'➜'},{t:'leave',l:'Leave',i:'←'},
+      {t:'status',l:'Status',i:'◆'},{t:'statusmsg',l:'Bio/Msg',i:'💬'},
+      {t:'avatar',l:'Avatar',i:'🎭'},{t:'platform',l:'Platform',i:'💻'},
+      {t:'snapshot',l:'Snapshot',i:'◉'}
+    ];
+    h+='<div class="cal-filters">';
+    etypes.forEach(function(et){
+      var cnt=et.t?(typeCount[et.t]||0):allEv.length;
+      if(et.t&&!cnt) return;
+      h+='<div class="cal-filter-chip'+(_calFilterType===et.t?' active':'')+'" data-type="'+et.t+'">'+et.i+(et.i?' ':'')+et.l+(cnt?' ('+cnt+')':'')+'</div>';
+    });
+    h+='</div>';
+
+    // Event cards
+    if(!filtered.length){
+      h+='<div style="text-align:center;padding:20px 0;font-size:.55rem;color:var(--dim)">No events'+(_calFilterType||_calFilterFriend?' match this filter':' for this day')+'.</div>';
+    } else {
+      filtered.slice(0,100).forEach(function(e,idx){
+        var eid=dateKey+'_'+idx;
+        var expanded=_calExpanded[eid];
+        var evIcons={online:'🟢',offline:'🔴',join:'➜',leave:'←',status:'◆',avatar:'🎭',platform:'💻',statusmsg:'💬',snapshot:'◉',bio_change:'📝',platform_change:'💻'};
+        var timeStr=e.ts?new Date(e.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
+        var sDur=sess[e._fid]&&e.type==='online'?sess[e._fid].shift():null;
+
+        h+='<div class="cal-event" data-evid="'+eid+'">';
+        h+='<div class="cal-event-icon ev-'+(e.type||'snapshot')+'">'+(evIcons[e.type]||'›')+'</div>';
+        h+='<div class="cal-event-body">';
+        h+='<div class="cal-event-top">';
+        h+='<span class="cal-event-name">'+esc(e._fn)+'</span>';
+        if(e._tr) h+='<span class="trust-badge '+e._tr.cls+'" style="font-size:.35rem">'+e._tr.label+'</span>';
+        if(e._pl) h+='<span class="plat-badge" style="font-size:.35rem">'+platformIcon(e._pl)+' '+e._pl+'</span>';
+        if(sDur) h+='<span class="session-dur">⏱ '+sDur+'</span>';
+        h+='</div>';
+        h+='<div class="cal-event-text">'+(e.text?esc(e.text):esc(e.type||'event'))+'</div>';
+        h+='<div class="cal-event-time">'+timeStr+'</div>';
+
+        // Meta tags (world, instance, companions)
+        var meta=[];
+        if(e.world&&e.world.name) meta.push(e.world.name);
+        if(e.instanceType) meta.push({public:'Public',friends:'Friends+',invite:'Invite',group:'Group'}[e.instanceType]||e.instanceType);
+        if(e.companions&&e.companions.length) meta.push('with '+e.companions.length+' friend'+(e.companions.length!==1?'s':''));
+        if(meta.length){
+          h+='<div class="cal-event-meta">';
+          meta.forEach(function(m){h+='<span class="meta-tag">'+esc(m)+'</span>';});
+          h+='</div>';
+        }
+
+        // Expanded details
+        if(expanded){
+          h+='<div class="cal-event-expand">';
+          if(e.world&&e.world.name) h+='<div style="display:flex;justify-content:space-between;font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">World</span><span>'+esc(e.world.name)+'</span></div>';
+          if(e.world&&e.world.id) h+='<div style="display:flex;justify-content:space-between;font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">World ID</span><span style="font-family:\'JetBrains Mono\',monospace;font-size:.38rem">'+esc(e.world.id)+'</span></div>';
+          if(e.instanceId) h+='<div style="display:flex;justify-content:space-between;font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">Instance</span><span style="font-family:\'JetBrains Mono\',monospace;font-size:.38rem">'+esc(e.instanceId)+'</span></div>';
+          if(e.instanceType) h+='<div style="display:flex;justify-content:space-between;font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">Type</span><span>'+esc({public:'Public',friends:'Friends+',invite:'Invite Only',group:'Group'}[e.instanceType]||e.instanceType)+'</span></div>';
+          if(e.group&&e.group.name) h+='<div style="display:flex;justify-content:space-between;font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">Group</span><span>'+esc(e.group.name)+'</span></div>';
+          if(e.companions&&e.companions.length){
+            h+='<div style="font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">With: </span><span>'+e.companions.map(function(c){return esc(c.name||c);}).join(', ')+'</span></div>';
+          }
+          if(e.statusOld!==undefined||e.statusNew!==undefined){
+            h+='<div style="font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">From: </span><span>'+esc(e.statusOld||'(none)')+'</span></div>';
+            h+='<div style="font-size:.42rem;padding:2px 0"><span style="color:var(--dim)">To: </span><span>'+esc(e.statusNew||'(none)')+'</span></div>';
+          }
+          if(e.avatarOld&&e.avatarNew){
+            h+='<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:.42rem">';
+            h+='<span style="color:var(--dim)">Avatar</span>';
+            h+='<img src="'+esc(e.avatarOld)+'" referrerpolicy="no-referrer" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'">';
+            h+='<span style="color:var(--mute)">→</span>';
+            h+='<img src="'+esc(e.avatarNew)+'" referrerpolicy="no-referrer" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'">';
+            h+='</div>';
+          }
+          h+='</div>';
+        }
+
+        h+='</div></div>';
+      });
+      if(filtered.length>100){
+        h+='<div style="text-align:center;padding:8px;font-size:.45rem;color:var(--dim)">Showing first 100 of '+filtered.length+' events</div>';
+      }
+    }
+    h+='</div>';
+    detail.innerHTML=h;
+
+    // Wire filter clicks
+    detail.querySelectorAll('.cal-filter-chip').forEach(function(c){
+      c.onclick=function(){ _calFilterType=this.getAttribute('data-type'); _calExpanded={}; loadDayDetail(dateKey); };
+    });
+    detail.querySelectorAll('.cal-friend-chip').forEach(function(c){
+      c.onclick=function(){ _calFilterFriend=this.getAttribute('data-fid'); _calExpanded={}; loadDayDetail(dateKey); };
+    });
+    detail.querySelectorAll('.cal-event').forEach(function(c){
+      c.onclick=function(){ var id=this.getAttribute('data-evid'); _calExpanded[id]=!_calExpanded[id]; loadDayDetail(dateKey); };
+    });
+
+    buildCalGrid();
+  });
+}
+
+function calcSessions(events){
+  var sess={}, onT={};
+  var sorted=events.slice().sort(function(a,b){return new Date(a.ts)-new Date(b.ts);});
+  sorted.forEach(function(e){
+    if(e.type==='online'){
+      if(!onT[e._fid]) onT[e._fid]=[];
+      onT[e._fid].push(new Date(e.ts).getTime());
+    } else if(e.type==='offline'){
+      if(onT[e._fid]&&onT[e._fid].length){
+        var s=onT[e._fid].shift();
+        if(!sess[e._fid]) sess[e._fid]=[];
+        sess[e._fid].push(fmtDur(new Date(e.ts).getTime()-s));
+      }
+    }
+  });
+  Object.keys(onT).forEach(function(fid){
+    if(onT[fid]&&onT[fid].length){
+      if(!sess[fid]) sess[fid]=[];
+      sess[fid].push(fmtDur(Date.now()-onT[fid][0])+'+');
+    }
+  });
+  return sess;
+}
+
+function fmtDur(ms){
+  var sec=Math.floor(ms/1000);
+  if(sec<60) return sec+'s';
+  var min=Math.floor(sec/60);
+  if(min<60) return min+'m';
+  var hr=Math.floor(min/60), rm=min%60;
+  return hr+'h'+(rm?' '+rm+'m':'');
+}
+
+// ══ [v1.5.0] SESSION SUMMARY ══
 function trackSessionOnline(friendId, came){
   if(!_sessionOnlineLog[friendId]) _sessionOnlineLog[friendId] = [];
   _sessionOnlineLog[friendId].push({came:came, went:null});
@@ -5377,7 +5822,7 @@ function showSessionSummary(){
   document.body.appendChild(overlay);
 }
 
-// ══ [v1.4.0] WORLD ANALYTICS VIEW ══
+// ══ [v1.5.0] WORLD ANALYTICS VIEW ══
 function recordWorldVisit(worldId, worldName, friendId, friendName){
   if(!worldId) return;
   if(!_worldVisitHistory[worldId]) _worldVisitHistory[worldId] = {name:worldName||worldId, visits:[]};
@@ -5456,7 +5901,7 @@ function renderAnalyticsView(list){
   list.innerHTML = html;
 }
 
-// ══ [v1.4.0] DISCORD WEBHOOK ══
+// ══ [v1.5.0] DISCORD WEBHOOK ══
 function sendDiscordWebhook(friendName, eventType, detail){
   if(!_discordEnabled || !_discordWebhook) return;
   if(!_discordEvents[eventType]) return;
