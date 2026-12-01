@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.1.1 — Version bump
 //   v2.1.0 — Detailed logging: platform, trust, bio, status text, platform changes, previous locations
 //   v2.0.0 — 24/7 activity logging: Cron polls friends every 5 min, logs to Firebase, API for calendar
 //   v1.5.0 — VRChat 2FA support: /verify command for email/TOTP verification after /login
@@ -24,9 +25,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.1.0';
+const BOT_VERSION = '2.1.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.1.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.1.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
