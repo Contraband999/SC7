@@ -22,9 +22,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.6.0';
+const BOT_VERSION = '1.6.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.6.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.6.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -226,12 +226,19 @@ async function getVrcCreds(discordUserId) {
   return creds;
 }
 
-async function saveVrcCreds(discordUserId, username, password) {
-  await fbPut('sc7/discord-users/' + discordUserId, {
+async function saveVrcCreds(discordUserId, username, password, authCookie) {
+  const data = {
     username,
     password,
     linkedAt: new Date().toISOString(),
-  });
+  };
+  if (authCookie) data.authCookie = authCookie;
+  await fbPut('sc7/discord-users/' + discordUserId, data);
+}
+
+async function saveVrcCookie(discordUserId, authCookie) {
+  // Update just the cookie without overwriting creds
+  await fbPut('sc7/discord-users/' + discordUserId + '/authCookie', authCookie);
 }
 
 async function deleteVrcCreds(discordUserId) {
@@ -240,13 +247,34 @@ async function deleteVrcCreds(discordUserId) {
 }
 
 async function vrcLogin(discordUserId) {
-  // Check in-memory cache first
+  // 1. Check in-memory cache first
   const cached = _vrcSessions[discordUserId];
   if (cached && Date.now() < cached.expiry) return cached.cookie;
 
-  // Get creds from Firebase
+  // 2. Get saved data from Firebase
   const creds = await getVrcCreds(discordUserId);
-  if (!creds) throw new Error('You haven\'t linked your VRChat account yet. Use `/login` first.');
+  if (!creds) throw new Error('You haven\'t linked your VRChat account yet. Use `/login` or `/session` first.');
+
+  // 3. Try stored auth cookie first (avoids Basic auth entirely)
+  if (creds.authCookie) {
+    try {
+      const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Cookie: creds.authCookie },
+      });
+      if (r.status === 200) {
+        const data = await r.json();
+        if (data.displayName && !data.requiresTwoFactorAuth) {
+          _vrcSessions[discordUserId] = { cookie: creds.authCookie, expiry: Date.now() + 3600000 };
+          return creds.authCookie;
+        }
+      }
+    } catch (e) { /* cookie expired or invalid — fall through to Basic auth */ }
+  }
+
+  // 4. Fall back to Basic auth (username + password)
+  if (!creds.username || !creds.password) {
+    throw new Error('Your session expired. Use `/login` or `/session` to re-authenticate.');
+  }
 
   const authStr = b64Encode(creds.username + ':' + creds.password);
   const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
@@ -261,16 +289,18 @@ async function vrcLogin(discordUserId) {
   const data = await r.json();
 
   if (data.requiresTwoFactorAuth) {
-    // 2FA needed on auto-login — user must /login + /verify again
     throw new Error('Your VRChat session expired and requires 2FA verification. Use `/login` to re-authenticate, then `/verify` with the code.');
   }
 
   if (r.status !== 200) {
-    throw new Error('VRC login failed (' + r.status + '). Your saved credentials may be outdated — use `/login` to update.');
+    const errMsg = data.error ? data.error.message || data.error : (data.message || 'Unknown');
+    throw new Error('VRC login failed: ' + errMsg + '. Use `/login` or `/session` to re-authenticate.');
   }
 
   const cookie = setCookie.split(';')[0];
   _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
+  // Persist the new cookie
+  await saveVrcCookie(discordUserId, cookie);
   return cookie;
 }
 
@@ -578,8 +608,8 @@ async function cmdLogin(discordUserId, username, password) {
     }
 
     // Success without 2FA
-    await saveVrcCreds(discordUserId, username, password);
     const cookie = setCookie.split(';')[0];
+    await saveVrcCreds(discordUserId, username, password, cookie);
     _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
     delete _pending2FA[discordUserId];
 
@@ -634,6 +664,8 @@ async function cmdVerify(discordUserId, code) {
         _vrcSessions[discordUserId] = { cookie: finalCookie, expiry: Date.now() + 3600000 };
         delete _pending2FA[discordUserId];
         success = true;
+        // Persist cookie to Firebase
+        await saveVrcCookie(discordUserId, finalCookie);
 
         return ephemeralReply(null, [embed(
           '✅ Verified & Linked',
@@ -674,13 +706,20 @@ async function cmdSession(discordUserId, cookie) {
     const data = await r.json();
     const displayName = data.displayName || 'Unknown';
 
-    // Cache the session
+    // Cache in memory and persist to Firebase
     _vrcSessions[discordUserId] = { cookie: authCookie, expiry: Date.now() + 3600000 };
     delete _pending2FA[discordUserId];
 
+    // Save cookie to Firebase so it survives worker restarts
+    await fbPut('sc7/discord-users/' + discordUserId, {
+      username: displayName,
+      authCookie: authCookie,
+      linkedAt: new Date().toISOString(),
+    });
+
     return ephemeralReply(null, [embed(
       '✅ Session Linked',
-      '**' + displayName + '** is now linked via auth cookie.\n\nAll VRC commands are ready to use!\n\n⚠️ This session will expire in ~1 hour. Use `/login` once VRChat unblocks you for a permanent link.\n\n💡 *This message is only visible to you.*',
+      '**' + displayName + '** is now linked to your Discord account.\n\nAll VRC commands are ready to use! Your session cookie is saved — the bot will reuse it automatically.\n\nIf it expires, just grab a fresh cookie and `/session` again.\n\n💡 *This message is only visible to you.*',
       0x4eff8a
     )]);
 
