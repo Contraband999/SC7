@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.2.2
+// SC7 Discord Bot Worker — v2.3.0
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.3.0 — Bot now writes activity events to sc7/logs/{friendId}/ for web app calendar compatibility
 //   v2.2.2 — Fix: pending 2FA stored at sc7/pending2fa/ (saveVrcCreds was overwriting it)
 //   v2.2.1 — Persist pending 2FA state in Firebase (survives worker restarts/deploys)
 //   v2.2.0 — New location verification: /relogin command to retry after confirming VRChat email,
@@ -29,7 +30,7 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.2.2';
+const BOT_VERSION = '2.3.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
 const USER_AGENT = 'SC7-DiscordBot/2.2.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
@@ -1304,6 +1305,31 @@ function parseTrust(tags) {
 // ── Activity Logging (Cron-driven) ──
 // Polls all linked users' VRC friends every 5 min, logs status changes to Firebase.
 // Firebase path: sc7/activity/{discordUserId}/{YYYY-MM-DD}/{timestamp}
+// Also writes to sc7/logs/{friendId}/{key} for web app calendar compatibility
+
+function formatEventText(event) {
+  switch (event.type) {
+    case 'online': return 'Came online';
+    case 'offline': return 'Went offline';
+    case 'status_change': return 'Status → ' + (event.to || '(cleared)');
+    case 'bio_change': return 'Status message: ' + (event.to ? '"' + event.to + '"' : '(cleared)');
+    case 'world_change': return 'Moved to new world';
+    case 'platform_change': return 'Platform: ' + (event.from || '?') + ' → ' + (event.to || '?');
+    default: return event.type;
+  }
+}
+
+function eventIcon(type) {
+  switch (type) {
+    case 'online': return '+';
+    case 'offline': return '-';
+    case 'status_change': return '>';
+    case 'bio_change': return '💬';
+    case 'world_change': return '🌍';
+    case 'platform_change': return '💻';
+    default: return '•';
+  }
+}
 
 async function pollAllUsers() {
   // Get all linked Discord users
@@ -1496,6 +1522,18 @@ async function pollUserFriends(discordUserId, userData) {
   if (events.length > 0) {
     for (const event of events) {
       await fbPut('sc7/activity/' + discordUserId + '/' + dateStr + '/' + event.t + '_' + event.friendId, event);
+      // Also write to per-friend path in web-app-compatible format for calendar view
+      var isoTs = new Date(event.t).toISOString();
+      var webKey = isoTs.replace(/[.:#$/\[\]]/g, '_');
+      var webEntry = {
+        ts: isoTs,
+        type: event.type === 'status_change' ? 'status' : event.type === 'bio_change' ? 'statusmsg' : event.type === 'world_change' ? 'join' : event.type === 'platform_change' ? 'platform' : event.type,
+        text: formatEventText(event),
+        icon: eventIcon(event.type),
+        _src: 'bot'
+      };
+      if (event.name) webEntry.friendName = event.name;
+      await fbPut('sc7/logs/' + event.friendId + '/' + webKey, webEntry);
     }
   }
 

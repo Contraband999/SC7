@@ -360,7 +360,7 @@ input::placeholder{color:rgba(255,255,255,.22)}
   background:none;border:none;color:var(--mute);cursor:pointer;font-size:.78rem;padding:2px;display:none
 }
 /* [CHANGE 12] Filter tabs with animated indicator */
-.filter-tabs{display:flex;gap:5px}
+.filter-tabs{display:flex;gap:5px;flex-wrap:wrap}
 .ftab{
   padding:7px 13px;border-radius:20px;border:1px solid var(--border);
   background:var(--faint);font-size:.64rem;font-weight:700;color:var(--dim);
@@ -1388,7 +1388,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.5.0</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.5.1</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -2236,10 +2236,17 @@ function loadTodayEventCount(){
 function fbLogEvent(friendId, entry){
   var key = entry.ts.replace(/[.:#$/\[\]]/g,'_');
   return ensureAnonAuth().then(function(){
-    return fetch(fbUrl(activityPath(friendId)+'/'+key), {
+    // Write to auth-based path (legacy)
+    var p1 = fetch(fbUrl(activityPath(friendId)+'/'+key), {
       method:'PUT', headers:{'Content-Type':'application/json'},
       body: JSON.stringify(entry)
     });
+    // Also write to shared logs path (bot worker + calendar reads from here)
+    var p2 = fetch(fbUrl('sc7/logs/'+friendId+'/'+key), {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(entry)
+    });
+    return Promise.all([p1, p2]);
   }).catch(function(){});
 }
 function fbGetLog(friendId){
@@ -5419,9 +5426,13 @@ function renderCalendarView(list){
   };
 
   _logCache = {};
-  buildCalGrid();
+  buildCalGrid(); // initial grid (no dots yet)
   _calSelectedDate = fmtDateKey(new Date());
-  loadDayDetail(_calSelectedDate);
+  // Load activity data, then rebuild grid with dots + show day detail
+  ensureLogCache().then(function(){
+    buildCalGrid();
+    loadDayDetail(_calSelectedDate);
+  });
 }
 
 function fmtDateKey(d){
@@ -5485,9 +5496,16 @@ function buildCalGrid(){
 function ensureLogCache(){
   if(Object.keys(_logCache).length>0) return Promise.resolve();
   var proms=_friends.slice(0,80).map(function(f){
-    return fbGetLog(f.id).then(function(data){
-      if(data&&typeof data==='object') _logCache[f.id]=data;
+    // Read from both the web app's auth-based path AND the shared logs path (bot worker writes here)
+    var p1 = fbGetLog(f.id).then(function(data){
+      if(data&&typeof data==='object') _logCache[f.id]=Object.assign(_logCache[f.id]||{}, data);
     }).catch(function(){});
+    var p2 = ensureAnonAuth().then(function(){
+      return fetch(fbUrl('sc7/logs/'+f.id)).then(function(r){ return r.json(); });
+    }).then(function(data){
+      if(data&&typeof data==='object') _logCache[f.id]=Object.assign(_logCache[f.id]||{}, data);
+    }).catch(function(){});
+    return Promise.all([p1, p2]);
   });
   return Promise.all(proms);
 }
