@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.2.1
+// SC7 Discord Bot Worker — v2.2.2
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.2.2 — Fix: pending 2FA stored at sc7/pending2fa/ (saveVrcCreds was overwriting it)
 //   v2.2.1 — Persist pending 2FA state in Firebase (survives worker restarts/deploys)
 //   v2.2.0 — New location verification: /relogin command to retry after confirming VRChat email,
 //            smart error detection for "new location" and "too many logins" with clear guidance
@@ -28,9 +29,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.2.1';
+const BOT_VERSION = '2.2.2';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.2.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.2.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -229,14 +230,15 @@ async function fetchWithTimeout(url, options = {}, timeout = VRC_TIMEOUT) {
 const _vrcSessions = {};
 // Pending 2FA is stored in Firebase (sc7/discord-users/{id}/pending2fa) so it survives worker restarts
 
+// Pending 2FA stored at separate top-level path so saveVrcCreds can't overwrite it
 async function savePending2FA(discordUserId, cookie, username) {
-  await fbPut('sc7/discord-users/' + discordUserId + '/pending2fa', {
-    cookie, username, expiry: Date.now() + 600000 // 10 min
+  await fbPut('sc7/pending2fa/' + discordUserId, {
+    cookie, username, expiry: Date.now() + 600000
   });
 }
 
 async function getPending2FA(discordUserId) {
-  const p = await fbGet('sc7/discord-users/' + discordUserId + '/pending2fa');
+  const p = await fbGet('sc7/pending2fa/' + discordUserId);
   if (!p || !p.cookie || !p.expiry) return null;
   if (Date.now() > p.expiry) {
     await clearPending2FA(discordUserId);
@@ -246,7 +248,7 @@ async function getPending2FA(discordUserId) {
 }
 
 async function clearPending2FA(discordUserId) {
-  await fbDelete('sc7/discord-users/' + discordUserId + '/pending2fa');
+  await fbDelete('sc7/pending2fa/' + discordUserId);
 }
 
 async function getVrcCreds(discordUserId) {
