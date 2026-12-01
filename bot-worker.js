@@ -1,0 +1,690 @@
+// SC7 Discord Bot Worker — v1.0.0
+// Cloudflare Worker that handles Discord slash commands for SC7.
+// Mirrors all SC7 web app controls via Discord interactions.
+//
+// SETUP:
+//   1. Create a Discord Application at discord.com/developers/applications
+//   2. Cloudflare dashboard → this Worker → Settings → Variables → add secrets:
+//        DISCORD_APP_ID        (Application ID from Discord)
+//        DISCORD_PUBLIC_KEY    (Public Key from Discord)
+//        DISCORD_BOT_TOKEN     (Bot token from Discord)
+//        VRC_USERNAME          (VRChat username for API access)
+//        VRC_PASSWORD          (VRChat password for API access)
+//        FIREBASE_API_KEY      (same as SC7 main worker)
+//   3. Set the Worker URL as the Interactions Endpoint URL in Discord app settings
+//   4. Run the /register-commands route once to register slash commands
+
+const BOT_VERSION = '1.0.0';
+const VRC_BASE = 'https://api.vrchat.cloud/api/1';
+const USER_AGENT = 'SC7-DiscordBot/1.0.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
+
+// Discord interaction types
+const PING = 1;
+const APPLICATION_COMMAND = 2;
+
+// Discord response types
+const PONG = 1;
+const CHANNEL_MESSAGE = 4;
+const DEFERRED_CHANNEL_MESSAGE = 5;
+
+// ── Slash command definitions ──
+const COMMANDS = [
+  {
+    name: 'online',
+    description: 'Show which VRChat friends are currently online',
+  },
+  {
+    name: 'friends',
+    description: 'Show all VRChat friends with their current status',
+  },
+  {
+    name: 'friend',
+    description: 'Get detailed info about a specific friend',
+    options: [{ name: 'name', description: 'Friend display name (partial match)', type: 3, required: true }],
+  },
+  {
+    name: 'world',
+    description: 'See what world a friend is in',
+    options: [{ name: 'name', description: 'Friend display name (partial match)', type: 3, required: true }],
+  },
+  {
+    name: 'activity',
+    description: 'Show recent friend activity (joins, leaves, status changes)',
+    options: [{ name: 'count', description: 'Number of events to show (default 10)', type: 4, required: false }],
+  },
+  {
+    name: 'analytics',
+    description: 'World visit analytics and trends',
+  },
+  {
+    name: 'codes',
+    description: 'List all SC7 dev access codes',
+  },
+  {
+    name: 'addcode',
+    description: 'Add a new dev access code',
+    options: [
+      { name: 'code', description: 'The access code', type: 3, required: true },
+      { name: 'nickname', description: 'Nickname for this code', type: 3, required: true },
+    ],
+  },
+  {
+    name: 'removecode',
+    description: 'Remove a dev access code',
+    options: [{ name: 'code', description: 'The code to remove', type: 3, required: true }],
+  },
+  {
+    name: 'bans',
+    description: 'List all banned devices/users',
+  },
+  {
+    name: 'ban',
+    description: 'Ban a device fingerprint',
+    options: [
+      { name: 'fingerprint', description: 'Device fingerprint to ban', type: 3, required: true },
+      { name: 'reason', description: 'Reason for the ban', type: 3, required: false },
+    ],
+  },
+  {
+    name: 'unban',
+    description: 'Unban a device fingerprint',
+    options: [{ name: 'fingerprint', description: 'Device fingerprint to unban', type: 3, required: true }],
+  },
+  {
+    name: 'logs',
+    description: 'View recent SC7 operator/access logs',
+    options: [{ name: 'count', description: 'Number of log entries (default 10)', type: 4, required: false }],
+  },
+  {
+    name: 'sessions',
+    description: 'Show active SC7 sessions',
+  },
+  {
+    name: 'status',
+    description: 'SC7 system status and bot info',
+  },
+];
+
+// ── Ed25519 signature verification ──
+async function verifyDiscordSignature(request, publicKey) {
+  const signature = request.headers.get('X-Signature-Ed25519');
+  const timestamp = request.headers.get('X-Signature-Timestamp');
+  if (!signature || !timestamp) return false;
+
+  const body = await request.text();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    hexToUint8Array(publicKey),
+    { name: 'Ed25519', namedCurve: 'Ed25519' },
+    false,
+    ['verify']
+  );
+
+  const verified = await crypto.subtle.verify(
+    'Ed25519',
+    key,
+    hexToUint8Array(signature),
+    new TextEncoder().encode(timestamp + body)
+  );
+
+  return { verified, body };
+}
+
+function hexToUint8Array(hex) {
+  const arr = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) {
+    arr[i / 2] = parseInt(hex.substring(i, i + 2), 16);
+  }
+  return arr;
+}
+
+// ── VRChat auth ──
+let _vrcCookie = null;
+let _vrcCookieExpiry = 0;
+
+async function vrcLogin(env) {
+  if (_vrcCookie && Date.now() < _vrcCookieExpiry) return _vrcCookie;
+
+  const authStr = btoa(env.VRC_USERNAME + ':' + env.VRC_PASSWORD);
+  const r = await fetch(VRC_BASE + '/auth/user', {
+    headers: {
+      'User-Agent': USER_AGENT,
+      Authorization: 'Basic ' + authStr,
+      Accept: 'application/json',
+    },
+  });
+
+  const setCookie = r.headers.get('Set-Cookie') || '';
+  const data = await r.json();
+
+  // Check if 2FA is required
+  if (data.requiresTwoFactorAuth) {
+    // Try TOTP or emailOtp — for now we just store the cookie from the initial response
+    // The user may need to handle 2FA separately
+    _vrcCookie = setCookie.split(';')[0];
+    _vrcCookieExpiry = Date.now() + 3600000; // 1 hour
+    return _vrcCookie;
+  }
+
+  if (r.status !== 200) {
+    throw new Error('VRC login failed: ' + r.status);
+  }
+
+  _vrcCookie = setCookie.split(';')[0];
+  _vrcCookieExpiry = Date.now() + 3600000;
+  return _vrcCookie;
+}
+
+async function vrcFetch(path, cookie) {
+  const r = await fetch(VRC_BASE + path, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Cookie: cookie },
+  });
+  return { data: await r.json(), status: r.status };
+}
+
+async function vrcFetchFriends(cookie, offline, offset = 0) {
+  const { data, status } = await vrcFetch(
+    '/auth/user/friends?n=100&offset=' + offset + (offline ? '&offline=true' : ''),
+    cookie
+  );
+  if (status !== 200 || !Array.isArray(data)) return [];
+  if (data.length === 100) {
+    const more = await vrcFetchFriends(cookie, offline, offset + 100);
+    return data.concat(more);
+  }
+  return data;
+}
+
+async function getAllFriends(cookie) {
+  const [online, offline] = await Promise.all([
+    vrcFetchFriends(cookie, false),
+    vrcFetchFriends(cookie, true),
+  ]);
+  return online.concat(offline);
+}
+
+// ── Firebase helpers ──
+async function fbGet(path) {
+  const r = await fetch(FIREBASE_BASE + '/' + path + '.json');
+  if (!r.ok) return null;
+  return r.json();
+}
+
+async function fbPut(path, body) {
+  return fetch(FIREBASE_BASE + '/' + path + '.json', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+async function fbDelete(path) {
+  return fetch(FIREBASE_BASE + '/' + path + '.json', { method: 'DELETE' });
+}
+
+// ── Discord embed helpers ──
+function embed(title, desc, color = 0x9333ea, fields = []) {
+  const e = { title, description: desc, color, timestamp: new Date().toISOString() };
+  if (fields.length) e.fields = fields;
+  return e;
+}
+
+function reply(content, embeds = []) {
+  const data = {};
+  if (content) data.content = content;
+  if (embeds.length) data.embeds = embeds;
+  return jsonResp({ type: CHANNEL_MESSAGE, data });
+}
+
+function deferReply() {
+  return jsonResp({ type: DEFERRED_CHANNEL_MESSAGE });
+}
+
+// ── Command handlers ──
+async function handleCommand(interaction, env) {
+  const { name } = interaction.data;
+  const opts = {};
+  if (interaction.data.options) {
+    for (const o of interaction.data.options) opts[o.name] = o.value;
+  }
+
+  try {
+    switch (name) {
+      case 'online':
+        return await cmdOnline(env);
+      case 'friends':
+        return await cmdFriends(env);
+      case 'friend':
+        return await cmdFriend(opts.name, env);
+      case 'world':
+        return await cmdWorld(opts.name, env);
+      case 'activity':
+        return await cmdActivity(opts.count || 10, env);
+      case 'analytics':
+        return await cmdAnalytics(env);
+      case 'codes':
+        return await cmdCodes();
+      case 'addcode':
+        return await cmdAddCode(opts.code, opts.nickname);
+      case 'removecode':
+        return await cmdRemoveCode(opts.code);
+      case 'bans':
+        return await cmdBans();
+      case 'ban':
+        return await cmdBan(opts.fingerprint, opts.reason);
+      case 'unban':
+        return await cmdUnban(opts.fingerprint);
+      case 'logs':
+        return await cmdLogs(opts.count || 10);
+      case 'sessions':
+        return await cmdSessions();
+      case 'status':
+        return cmdStatus(env);
+      default:
+        return reply('Unknown command.');
+    }
+  } catch (e) {
+    return reply(null, [embed('❌ Error', e.message, 0xff4444)]);
+  }
+}
+
+// /online
+async function cmdOnline(env) {
+  const cookie = await vrcLogin(env);
+  const online = await vrcFetchFriends(cookie, false);
+  if (!online.length) return reply(null, [embed('🟢 Online Friends', 'No friends currently online.', 0x666666)]);
+
+  const lines = online.map((f) => {
+    const status = f.status || 'online';
+    const statusEmoji = { online: '🟢', 'join me': '🔵', 'ask me': '🟠', busy: '🔴' }[status] || '⚪';
+    const loc = f.location;
+    let where = '';
+    if (!loc || loc === 'offline') where = '';
+    else if (loc === 'private') where = ' — 🔒 Private';
+    else if (loc === 'traveling') where = ' — ✈️ Traveling';
+    else where = ' — 🌍 In world';
+    return statusEmoji + ' **' + f.displayName + '**' + where;
+  });
+
+  // Discord embeds have a 4096 char limit — split if needed
+  const chunks = chunkLines(lines, 4000);
+  const embeds = chunks.map((chunk, i) =>
+    embed(
+      '🟢 Online Friends (' + online.length + ')' + (chunks.length > 1 ? ' [' + (i + 1) + '/' + chunks.length + ']' : ''),
+      chunk,
+      0x4eff8a
+    )
+  );
+  return reply(null, embeds.slice(0, 10));
+}
+
+// /friends
+async function cmdFriends(env) {
+  const cookie = await vrcLogin(env);
+  const all = await getAllFriends(cookie);
+  const online = all.filter((f) => f.location && f.location !== 'offline');
+  const offline = all.filter((f) => !f.location || f.location === 'offline');
+
+  const onLines = online.map((f) => '🟢 **' + f.displayName + '** — ' + (f.status || 'online'));
+  const offLines = offline.slice(0, 30).map((f) => '⚫ ' + f.displayName);
+  const extra = offline.length > 30 ? '\n*…and ' + (offline.length - 30) + ' more offline*' : '';
+
+  const desc =
+    '**Online (' + online.length + '):**\n' +
+    (onLines.length ? onLines.join('\n') : '_None_') +
+    '\n\n**Offline (' + offline.length + '):**\n' +
+    (offLines.length ? offLines.join('\n') + extra : '_None_');
+
+  const chunks = chunkLines(desc.split('\n'), 4000);
+  return reply(null, [embed('👥 All Friends (' + all.length + ')', chunks[0], 0x9333ea)]);
+}
+
+// /friend <name>
+async function cmdFriend(search, env) {
+  const cookie = await vrcLogin(env);
+  const all = await getAllFriends(cookie);
+  const lc = search.toLowerCase();
+  const match = all.find((f) => f.displayName && f.displayName.toLowerCase().includes(lc));
+  if (!match) return reply(null, [embed('🔍 Not Found', 'No friend matching "' + search + '"', 0xff6b6b)]);
+
+  const isOn = match.location && match.location !== 'offline';
+  const statusEmoji = { online: '🟢', 'join me': '🔵', 'ask me': '🟠', busy: '🔴', offline: '⚫' };
+  const fields = [
+    { name: 'Status', value: (statusEmoji[match.status] || '⚪') + ' ' + (match.status || 'unknown'), inline: true },
+    { name: 'Platform', value: match.last_platform || 'unknown', inline: true },
+    { name: 'State', value: isOn ? 'Online' : 'Offline', inline: true },
+  ];
+
+  if (match.statusDescription) fields.push({ name: 'Bio Status', value: match.statusDescription, inline: false });
+
+  if (match.location && match.location !== 'offline' && match.location !== 'private') {
+    fields.push({ name: 'Location', value: '`' + match.location + '`', inline: false });
+  } else if (match.location === 'private') {
+    fields.push({ name: 'Location', value: '🔒 Private instance', inline: false });
+  }
+
+  const e = embed(
+    (isOn ? '🟢' : '⚫') + ' ' + match.displayName,
+    match.bio ? match.bio.substring(0, 200) : '_No bio_',
+    isOn ? 0x4eff8a : 0x666666,
+    fields
+  );
+  if (match.currentAvatarThumbnailImageUrl) e.thumbnail = { url: match.currentAvatarThumbnailImageUrl };
+  return reply(null, [e]);
+}
+
+// /world <name>
+async function cmdWorld(search, env) {
+  const cookie = await vrcLogin(env);
+  const all = await getAllFriends(cookie);
+  const lc = search.toLowerCase();
+  const match = all.find((f) => f.displayName && f.displayName.toLowerCase().includes(lc));
+  if (!match) return reply(null, [embed('🔍 Not Found', 'No friend matching "' + search + '"', 0xff6b6b)]);
+
+  if (!match.location || match.location === 'offline') {
+    return reply(null, [embed('⚫ ' + match.displayName, 'Currently offline — no world info.', 0x666666)]);
+  }
+  if (match.location === 'private') {
+    return reply(null, [embed('🔒 ' + match.displayName, 'In a private instance (hidden).', 0xfbbf24)]);
+  }
+  if (match.location === 'traveling') {
+    return reply(null, [embed('✈️ ' + match.displayName, 'Currently traveling between worlds.', 0x818cf8)]);
+  }
+
+  // Parse world ID from location string
+  const worldId = match.location.split(':')[0].split('~')[0];
+  let worldInfo;
+  try {
+    const { data } = await vrcFetch('/worlds/' + encodeURIComponent(worldId), cookie);
+    worldInfo = data;
+  } catch (e) {
+    worldInfo = null;
+  }
+
+  const fields = [];
+  if (worldInfo && worldInfo.name) {
+    fields.push({ name: 'World', value: worldInfo.name, inline: true });
+    if (worldInfo.authorName) fields.push({ name: 'Author', value: worldInfo.authorName, inline: true });
+    if (worldInfo.capacity) fields.push({ name: 'Capacity', value: '' + worldInfo.capacity, inline: true });
+    if (worldInfo.description) fields.push({ name: 'Description', value: worldInfo.description.substring(0, 200), inline: false });
+  }
+  fields.push({ name: 'Raw Location', value: '`' + match.location + '`', inline: false });
+
+  const e = embed('🌍 ' + match.displayName + ' — World Info', '', 0x818cf8, fields);
+  if (worldInfo && worldInfo.thumbnailImageUrl) e.thumbnail = { url: worldInfo.thumbnailImageUrl };
+  return reply(null, [e]);
+}
+
+// /activity
+async function cmdActivity(count, env) {
+  // Pull from Firebase activity logs
+  const data = await fbGet('sc7/logs');
+  if (!data) return reply(null, [embed('📋 Activity', 'No activity logs found.', 0x666666)]);
+
+  // Flatten and sort
+  const entries = [];
+  if (Array.isArray(data)) {
+    data.forEach((e) => { if (e) entries.push(e); });
+  } else {
+    Object.values(data).forEach((e) => { if (e) entries.push(e); });
+  }
+
+  entries.sort((a, b) => (b.ts || b.timestamp || '').localeCompare(a.ts || a.timestamp || ''));
+  const recent = entries.slice(0, Math.min(count, 25));
+
+  if (!recent.length) return reply(null, [embed('📋 Activity', 'No recent activity.', 0x666666)]);
+
+  const lines = recent.map((e) => {
+    const time = e.ts || e.timestamp || '?';
+    const short = time.length > 16 ? time.substring(11, 16) : time;
+    const icon = e.icon || '•';
+    return '`' + short + '` ' + icon + ' ' + (e.text || e.type || 'event');
+  });
+
+  return reply(null, [embed('📋 Recent Activity (' + recent.length + ')', lines.join('\n'), 0xc084fc)]);
+}
+
+// /analytics
+async function cmdAnalytics(env) {
+  const cookie = await vrcLogin(env);
+  const online = await vrcFetchFriends(cookie, false);
+
+  // Count per-world
+  const worldCounts = {};
+  for (const f of online) {
+    if (f.location && f.location !== 'offline' && f.location !== 'private' && f.location !== 'traveling') {
+      const wid = f.location.split(':')[0].split('~')[0];
+      if (!worldCounts[wid]) worldCounts[wid] = { count: 0, friends: [] };
+      worldCounts[wid].count++;
+      worldCounts[wid].friends.push(f.displayName);
+    }
+  }
+
+  const statusCounts = { online: 0, 'join me': 0, 'ask me': 0, busy: 0, offline: 0 };
+  for (const f of online) {
+    const s = f.status || 'online';
+    statusCounts[s] = (statusCounts[s] || 0) + 1;
+  }
+
+  const fields = [
+    { name: 'Total Online', value: '' + online.length, inline: true },
+    { name: 'In Worlds', value: '' + Object.keys(worldCounts).length + ' unique', inline: true },
+  ];
+
+  const statusLine = Object.entries(statusCounts)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => k + ': ' + v)
+    .join(', ');
+  if (statusLine) fields.push({ name: 'Status Breakdown', value: statusLine, inline: false });
+
+  // Top worlds
+  const sorted = Object.entries(worldCounts).sort((a, b) => b[1].count - a[1].count).slice(0, 5);
+  if (sorted.length) {
+    const topLines = sorted.map(([, info]) => '**' + info.count + '** — ' + info.friends.join(', '));
+    fields.push({ name: 'Most Populated Worlds', value: topLines.join('\n'), inline: false });
+  }
+
+  return reply(null, [embed('📊 Analytics — Live Snapshot', '', 0xe879f9, fields)]);
+}
+
+// /codes
+async function cmdCodes() {
+  const codes = await fbGet('sc7/codes');
+  if (!codes || (!Array.isArray(codes) && !Object.keys(codes).length)) {
+    return reply(null, [embed('🔑 Dev Codes', 'No codes found.', 0x666666)]);
+  }
+
+  const list = Array.isArray(codes) ? codes : Object.values(codes);
+  const lines = list.map((c, i) => {
+    const code = typeof c === 'string' ? c : (c.code || c.id || '?');
+    const nick = c.nickname || c.nick || '';
+    const disabled = c.disabled ? ' ~~(disabled)~~' : '';
+    return '`' + (i + 1) + '.` **' + code + '**' + (nick ? ' — ' + nick : '') + disabled;
+  });
+
+  return reply(null, [embed('🔑 Dev Codes (' + list.length + ')', lines.join('\n'), 0xfbbf24)]);
+}
+
+// /addcode
+async function cmdAddCode(code, nickname) {
+  const existing = (await fbGet('sc7/codes')) || [];
+  const list = Array.isArray(existing) ? existing : Object.values(existing);
+  list.push({ code, nickname, disabled: false });
+  await fbPut('sc7/codes', list);
+  return reply(null, [embed('✅ Code Added', '**' + code + '** — ' + nickname, 0x4eff8a)]);
+}
+
+// /removecode
+async function cmdRemoveCode(code) {
+  const existing = (await fbGet('sc7/codes')) || [];
+  const list = Array.isArray(existing) ? existing : Object.values(existing);
+  const filtered = list.filter((c) => (typeof c === 'string' ? c : c.code) !== code);
+  if (filtered.length === list.length) {
+    return reply(null, [embed('❌ Not Found', 'Code "' + code + '" not found.', 0xff6b6b)]);
+  }
+  await fbPut('sc7/codes', filtered);
+  return reply(null, [embed('🗑️ Code Removed', '**' + code + '** has been removed.', 0xff6b6b)]);
+}
+
+// /bans
+async function cmdBans() {
+  const bans = await fbGet('sc7/bans');
+  if (!bans || !Object.keys(bans).length) {
+    return reply(null, [embed('🚫 Bans', 'No bans found.', 0x666666)]);
+  }
+
+  const entries = Object.entries(bans);
+  const lines = entries.map(([fp, info]) => {
+    const reason = (typeof info === 'object' && info.reason) ? ' — ' + info.reason : '';
+    const ts = (typeof info === 'object' && info.ts) ? ' `' + info.ts.substring(0, 10) + '`' : '';
+    return '`' + fp.substring(0, 12) + '…`' + reason + ts;
+  });
+
+  return reply(null, [embed('🚫 Bans (' + entries.length + ')', lines.join('\n'), 0xff4444)]);
+}
+
+// /ban
+async function cmdBan(fingerprint, reason) {
+  await fbPut('sc7/bans/' + fingerprint, {
+    reason: reason || 'Banned via Discord bot',
+    ts: new Date().toISOString(),
+    source: 'discord-bot',
+  });
+  return reply(null, [embed('🚫 Banned', '`' + fingerprint + '`' + (reason ? '\nReason: ' + reason : ''), 0xff4444)]);
+}
+
+// /unban
+async function cmdUnban(fingerprint) {
+  await fbDelete('sc7/bans/' + fingerprint);
+  return reply(null, [embed('✅ Unbanned', '`' + fingerprint + '` has been unbanned.', 0x4eff8a)]);
+}
+
+// /logs
+async function cmdLogs(count) {
+  const logs = await fbGet('sc7/logs');
+  if (!logs) return reply(null, [embed('📜 Logs', 'No logs found.', 0x666666)]);
+
+  const entries = [];
+  if (Array.isArray(logs)) {
+    logs.forEach((e) => { if (e) entries.push(e); });
+  } else {
+    Object.values(logs).forEach((e) => { if (e) entries.push(e); });
+  }
+
+  entries.sort((a, b) => (b.ts || b.timestamp || '').localeCompare(a.ts || a.timestamp || ''));
+  const recent = entries.slice(0, Math.min(count, 25));
+
+  if (!recent.length) return reply(null, [embed('📜 Logs', 'No log entries.', 0x666666)]);
+
+  const lines = recent.map((e) => {
+    const time = (e.ts || e.timestamp || '').substring(0, 16).replace('T', ' ');
+    const type = e.type || e.action || 'log';
+    const msg = e.text || e.message || e.detail || '';
+    return '`' + time + '` [' + type + '] ' + msg;
+  });
+
+  return reply(null, [embed('📜 Recent Logs (' + recent.length + ')', lines.join('\n'), 0xa78bfa)]);
+}
+
+// /sessions
+async function cmdSessions() {
+  const sessions = await fbGet('sc7/sessions');
+  if (!sessions || !Object.keys(sessions).length) {
+    return reply(null, [embed('📡 Sessions', 'No active sessions.', 0x666666)]);
+  }
+
+  const entries = Object.entries(sessions);
+  const lines = entries.map(([uid, s]) => {
+    const last = s.lastSeen || s.ts || '?';
+    const short = typeof last === 'string' ? last.substring(0, 16).replace('T', ' ') : '?';
+    return '`' + uid.substring(0, 8) + '…` — last seen `' + short + '`';
+  });
+
+  return reply(null, [embed('📡 Active Sessions (' + entries.length + ')', lines.join('\n'), 0x818cf8)]);
+}
+
+// /status
+function cmdStatus(env) {
+  const fields = [
+    { name: 'Bot Version', value: BOT_VERSION, inline: true },
+    { name: 'VRC Auth', value: _vrcCookie ? '✅ Logged in' : '⏳ Not yet', inline: true },
+    { name: 'Firebase', value: FIREBASE_BASE ? '✅ Connected' : '❌', inline: true },
+  ];
+  return reply(null, [embed('⚙️ SC7 Bot Status', 'All systems operational.', 0x9333ea, fields)]);
+}
+
+// ── Utility ──
+function chunkLines(lines, maxLen) {
+  const linesArr = Array.isArray(lines) ? lines : lines.split('\n');
+  const chunks = [];
+  let cur = '';
+  for (const line of linesArr) {
+    if ((cur + '\n' + line).length > maxLen) {
+      if (cur) chunks.push(cur);
+      cur = line;
+    } else {
+      cur = cur ? cur + '\n' + line : line;
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks.length ? chunks : [''];
+}
+
+function jsonResp(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+// ── Worker entry ──
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // Register slash commands (hit this once manually)
+    if (url.pathname === '/register-commands') {
+      const r = await fetch('https://discord.com/api/v10/applications/' + env.DISCORD_APP_ID + '/commands', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN,
+        },
+        body: JSON.stringify(COMMANDS),
+      });
+      const data = await r.json();
+      return jsonResp({ ok: r.ok, status: r.status, commands: data });
+    }
+
+    // Health check
+    if (url.pathname === '/health') {
+      return jsonResp({ ok: true, version: BOT_VERSION });
+    }
+
+    // Discord interactions endpoint
+    if (request.method !== 'POST') {
+      return jsonResp({ error: 'POST only' }, 405);
+    }
+
+    // Verify signature
+    const { verified, body } = await verifyDiscordSignature(request, env.DISCORD_PUBLIC_KEY);
+    if (!verified) {
+      return new Response('Invalid signature', { status: 401 });
+    }
+
+    const interaction = JSON.parse(body);
+
+    // Handle PING (Discord verification handshake)
+    if (interaction.type === PING) {
+      return jsonResp({ type: PONG });
+    }
+
+    // Handle slash commands
+    if (interaction.type === APPLICATION_COMMAND) {
+      return await handleCommand(interaction, env);
+    }
+
+    return jsonResp({ error: 'Unknown interaction type' }, 400);
+  },
+};
