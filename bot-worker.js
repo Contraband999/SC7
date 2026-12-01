@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v1.4.0
+// SC7 Discord Bot Worker — v2.1.1
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
