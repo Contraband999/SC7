@@ -979,6 +979,73 @@ input.shake{animation:quake .25s ease 2}
 /* [v1.3.5] Online ratio in bar */
 .bar-ratio{font-size:.48rem;color:var(--teal);font-weight:600;font-family:'Space Grotesk',sans-serif;margin-left:8px;white-space:nowrap}
 .bar-ratio .ratio-dim{color:var(--dim);font-weight:400}
+
+/* ══ [v1.4.0] ACTIVITY ALERTS ══ */
+.alert-toast{position:fixed;top:60px;right:16px;z-index:200;padding:10px 16px;border-radius:10px;background:rgba(8,6,26,.92);backdrop-filter:blur(16px);border:1px solid rgba(168,85,247,.35);box-shadow:0 8px 32px rgba(168,85,247,.25);font-size:.65rem;color:var(--ink);max-width:320px;animation:alertSlide .35s ease;pointer-events:auto;cursor:pointer}
+@keyframes alertSlide{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+.alert-toast .alert-name{font-weight:700;color:var(--teal);font-family:'Space Grotesk',sans-serif}
+.alert-toast .alert-detail{color:var(--dim);margin-top:2px;font-size:.58rem}
+.alert-toast.alert-out{animation:alertOut .3s ease forwards}
+@keyframes alertOut{to{transform:translateX(120%);opacity:0}}
+:root[data-theme="light"] .alert-toast{background:rgba(255,255,255,.95);border-color:rgba(124,58,237,.2);box-shadow:0 8px 32px rgba(124,58,237,.12)}
+
+/* Alert config panel */
+.alert-cfg-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+.alert-cfg-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;max-width:380px;width:90%;max-height:70vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.alert-cfg-panel h3{font-size:.8rem;font-weight:700;color:var(--teal);margin:0 0 12px;font-family:'Space Grotesk',sans-serif}
+.alert-cfg-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.alert-cfg-row:last-child{border:none}
+.alert-cfg-row label{flex:1;font-size:.6rem;color:var(--ink)}
+.alert-cfg-toggle{width:32px;height:18px;border-radius:9px;background:var(--panel);border:1px solid var(--border);cursor:pointer;position:relative;transition:background .2s}
+.alert-cfg-toggle.on{background:var(--teal);border-color:var(--teal)}
+.alert-cfg-toggle::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
+.alert-cfg-toggle.on::after{transform:translateX(14px)}
+
+/* ══ [v1.4.0] FRIEND GROUPS / TAGS ══ */
+.tag-badge{display:inline-block;font-size:.42rem;padding:1px 5px;border-radius:4px;font-weight:600;font-family:'JetBrains Mono',monospace;margin-right:3px;margin-top:2px;cursor:pointer;transition:opacity .15s}
+.tag-badge:hover{opacity:.8}
+.tag-manage-btn{font-size:.42rem;padding:1px 5px;border-radius:4px;cursor:pointer;background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.15);color:var(--mute);transition:background .15s}
+.tag-manage-btn:hover{background:rgba(168,85,247,.2)}
+
+/* Tag filter chips */
+.tag-filter-row{display:flex;gap:4px;flex-wrap:wrap;padding:2px 0 6px}
+.tag-chip{font-size:.45rem;padding:2px 8px;border-radius:6px;cursor:pointer;border:1px solid var(--border);color:var(--dim);transition:all .15s}
+.tag-chip.on{color:#fff}
+
+/* ══ [v1.4.0] SESSION SUMMARY ══ */
+.session-summary-overlay{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+.session-summary{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:24px;max-width:400px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.session-summary h3{font-size:.85rem;font-weight:800;color:var(--teal);margin:0 0 16px;font-family:'Space Grotesk',sans-serif}
+.ss-stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:.6rem}
+.ss-stat:last-child{border:none}
+.ss-stat .ss-label{color:var(--dim)}
+.ss-stat .ss-val{color:var(--ink);font-weight:600;font-family:'JetBrains Mono',monospace}
+.ss-section{margin-top:14px}
+.ss-section h4{font-size:.6rem;color:var(--purple);font-weight:700;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.ss-friend-row{display:flex;gap:6px;align-items:center;padding:4px 0;font-size:.55rem;color:var(--ink)}
+.ss-close{margin-top:16px;width:100%;padding:10px;border-radius:10px;border:none;background:var(--teal);color:#fff;font-weight:700;font-size:.7rem;cursor:pointer}
+:root[data-theme="light"] .session-summary{background:#fff;border-color:rgba(124,58,237,.15)}
+
+/* ══ [v1.4.0] WORLD ANALYTICS TAB ══ */
+.wa-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px}
+.wa-card h4{font-size:.65rem;font-weight:700;color:var(--teal);margin:0 0 8px;font-family:'Space Grotesk',sans-serif}
+.wa-bar-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:.55rem}
+.wa-bar-label{flex:0 0 110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);cursor:pointer}
+.wa-bar-label:hover{color:var(--teal)}
+.wa-bar-track{flex:1;height:8px;background:var(--bg);border-radius:4px;overflow:hidden}
+.wa-bar-fill{height:100%;border-radius:4px;transition:width .3s;background:linear-gradient(90deg,var(--teal3),var(--teal))}
+.wa-bar-count{flex:0 0 30px;text-align:right;color:var(--dim);font-family:'JetBrains Mono',monospace}
+.wa-trend{display:inline-block;font-size:.45rem;padding:1px 4px;border-radius:3px;margin-left:4px;font-weight:600}
+.wa-trend.up{color:var(--green);background:rgba(134,239,172,.1)}
+.wa-trend.down{color:var(--red);background:rgba(251,113,133,.1)}
+
+/* ══ [v1.4.0] DISCORD WEBHOOK ══ */
+.discord-cfg{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:8px}
+.discord-cfg h4{font-size:.65rem;font-weight:700;color:#5865f2;margin:0 0 8px;font-family:'Space Grotesk',sans-serif}
+.discord-cfg input{width:100%;font-size:.55rem;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospace;margin-bottom:6px}
+.discord-cfg .dc-row{display:flex;gap:6px;align-items:center;margin-bottom:4px;font-size:.55rem}
+.discord-cfg .dc-test{font-size:.5rem;padding:4px 10px;border-radius:6px;border:1px solid #5865f2;background:rgba(88,101,242,.1);color:#5865f2;cursor:pointer;font-weight:600}
+.discord-cfg .dc-test:hover{background:rgba(88,101,242,.2)}
 </style>
 </head>
 <body>
@@ -1128,7 +1195,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.3.8</span>
+        <span class="ver-tag">v1.4.0</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1156,6 +1223,8 @@ input.shake{animation:quake .25s ease 2}
       <button class="btn-sm" id="refreshIntervalBtn" style="font-size:.5rem" title="Change auto-refresh interval">⏱ <span id="refreshIntervalLabel">30s</span></button>
       <button class="btn-sm" id="bioSearchBtn" style="font-size:.5rem" title="Search friend bios">🔍 Bio Search</button>
       <button class="btn-sm" id="friendStatsBtn" style="font-size:.5rem" title="Show friend stats breakdown">📈 Stats</button>
+      <button class="btn-sm" id="alertCfgBtn" style="font-size:.5rem" title="Configure activity alerts">🔔 Alerts</button>
+      <button class="btn-sm" id="discordCfgBtn" style="font-size:.5rem" title="Discord webhook settings">💬 Discord</button>
       <span style="margin-left:auto;font-size:.48rem;color:var(--mute)" id="sessionUptimeDisplay">Session: 0m</span>
     </div>
 
@@ -1177,6 +1246,8 @@ input.shake{animation:quake .25s ease 2}
         <div class="ftab" data-f="quest">📱 Quest</div>
         <div class="ftab" data-f="timeline">📅 Timeline</div>
         <div class="ftab" data-f="heatmap">🔥 Heatmap</div>
+        <div class="ftab" data-f="analytics">📉 Analytics</div>
+        <div class="ftab" data-f="groups">🏷 Groups</div>
       </div>
       <button class="sort-btn" id="sortBtn" title="Change sort order">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M3 12h12M3 18h6"/></svg>
@@ -1239,7 +1310,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.3.8</span>
+        <span class="ver-tag">v1.4.0</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1558,7 +1629,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.3.8';
+var SC7_VERSION = '1.4.0';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -1736,6 +1807,54 @@ var _countdownTimer = null;
 var _bannedUsers = {};
 var _friendNotes = {};
 var _lastOnlineMap = {}; // track last-seen timestamps
+
+// ══ [v1.4.0] ACTIVITY ALERTS ══
+var _activityAlerts = {}; // {friendId: {online:bool, world:bool, worldId:string|null}}
+try{ _activityAlerts = JSON.parse(localStorage.getItem('sc7_alerts')||'{}'); }catch(e){}
+function saveAlerts(){ try{ localStorage.setItem('sc7_alerts', JSON.stringify(_activityAlerts)); }catch(e){} }
+
+// ══ [v1.4.0] FRIEND GROUPS / TAGS ══
+var _friendTags = {}; // {friendId: ['close friends','work',...]}
+var _tagColors = {}; // {tagName: '#hex'}
+var _tagFilter = ''; // current tag filter in groups view
+try{ _friendTags = JSON.parse(localStorage.getItem('sc7_tags')||'{}'); }catch(e){}
+try{ _tagColors = JSON.parse(localStorage.getItem('sc7_tagcolors')||'{}'); }catch(e){}
+function saveTags(){ try{ localStorage.setItem('sc7_tags', JSON.stringify(_friendTags)); }catch(e){} }
+function saveTagColors(){ try{ localStorage.setItem('sc7_tagcolors', JSON.stringify(_tagColors)); }catch(e){} }
+var TAG_PALETTE = ['#c084fc','#e879f9','#818cf8','#fbbf24','#86efac','#fb7185','#38bdf8','#f97316','#a78bfa','#34d399'];
+function getTagColor(tag){
+  if(_tagColors[tag]) return _tagColors[tag];
+  var allTags = getAllTags();
+  var idx = allTags.indexOf(tag);
+  if(idx<0) idx = allTags.length;
+  _tagColors[tag] = TAG_PALETTE[idx % TAG_PALETTE.length];
+  saveTagColors();
+  return _tagColors[tag];
+}
+function getAllTags(){
+  var set = {};
+  Object.keys(_friendTags).forEach(function(fid){ (_friendTags[fid]||[]).forEach(function(t){ set[t]=1; }); });
+  return Object.keys(set).sort();
+}
+
+// ══ [v1.4.0] SESSION SUMMARY ══
+var _sessionStart = Date.now();
+var _sessionOnlineLog = {}; // {friendId: [{came:ts, went:ts|null}]}
+var _sessionEventCount = 0;
+
+// ══ [v1.4.0] WORLD ANALYTICS ══
+var _worldVisitHistory = {}; // {worldId: {name:str, visits:[{ts,friendId,friendName}]}}
+try{ _worldVisitHistory = JSON.parse(localStorage.getItem('sc7_worldhist')||'{}'); }catch(e){}
+function saveWorldHistory(){ try{ localStorage.setItem('sc7_worldhist', JSON.stringify(_worldVisitHistory)); }catch(e){} }
+
+// ══ [v1.4.0] DISCORD WEBHOOK ══
+var _discordWebhook = '';
+var _discordEnabled = false;
+var _discordEvents = {online:true, offline:true, join:true, leave:false};
+try{ _discordWebhook = localStorage.getItem('sc7_discord_url')||''; _discordEnabled = localStorage.getItem('sc7_discord_on')==='1'; _discordEvents = JSON.parse(localStorage.getItem('sc7_discord_events')||'null')||{online:true,offline:true,join:true,leave:false}; }catch(e){}
+function saveDiscordCfg(){
+  try{ localStorage.setItem('sc7_discord_url', _discordWebhook); localStorage.setItem('sc7_discord_on', _discordEnabled?'1':'0'); localStorage.setItem('sc7_discord_events', JSON.stringify(_discordEvents)); }catch(e){}
+}
 
 // ══ TOAST ══
 var _toastT;
@@ -2219,12 +2338,22 @@ function detectChanges(friends){
       if(nowOnline){
         logAndCount(f.id, {icon:'+', type:'online', text:'Came online', ts:ts});
         playNotifSound();
+        // [v1.4.0] Activity alerts + session tracking + discord
+        checkActivityAlerts(f.id, 'online', 'Came online');
+        trackSessionOnline(f.id, ts);
+        _sessionEventCount++;
+        sendDiscordWebhook(f.displayName||f.username, 'online', 'Came online');
       } else {
         if(prev.resolved && !prev.resolved.special){
           logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label+' (went offline)', world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
+          sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label+' (went offline)');
         } else {
           logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', ts:ts});
+          sendDiscordWebhook(f.displayName||f.username, 'offline', 'Went offline');
         }
+        // [v1.4.0] Session tracking
+        trackSessionOffline(f.id, ts);
+        _sessionEventCount++;
         _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat};
       }
       return;
@@ -2234,11 +2363,17 @@ function detectChanges(friends){
       var job = resolveLocation(loc).then(function(resolved){
         if(prev.resolved && !prev.resolved.special){
           logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label, world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
+          sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label);
         }
         if(!resolved.special){
           var mates = companionsAt(friends, loc, f.id);
           var withTxt = mates.length ? ' — with '+mates.map(function(m){return m.name;}).join(', ') : '';
           logAndCount(f.id, {icon:'~', type:'join', text:'Joined '+resolved.label+withTxt, sub:mates.length?('With: '+mates.map(function(m){return m.name;}).join(', ')):null, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, companions:mates, ts:ts});
+          // [v1.4.0] Activity alerts + world analytics + discord
+          checkActivityAlerts(f.id, 'join', 'Joined '+resolved.label);
+          recordWorldVisit(resolved.worldId, resolved.worldName, f.id, f.displayName||f.username);
+          _sessionEventCount++;
+          sendDiscordWebhook(f.displayName||f.username, 'join', 'Joined '+resolved.label);
         } else {
           logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
         }
@@ -2443,6 +2578,16 @@ function renderFriends(){
     renderHeatmap(list);
     return;
   }
+  // [v1.4.0] World Analytics view
+  if(_filter==='analytics'){
+    renderAnalyticsView(list);
+    return;
+  }
+  // [v1.4.0] Friend Groups view
+  if(_filter==='groups'){
+    renderGroupsView(list);
+    return;
+  }
 
   // [v1.3.4] Update extra stats
   updateExtraStats();
@@ -2567,7 +2712,9 @@ function renderFriends(){
           '<div class="f-name" title="Click to copy" data-name="'+esc(f.displayName)+'">'+esc(f.displayName)+noteIndicator+
             '<button class="f-copy-id" data-uid="'+esc(f.id)+'" title="Copy user ID">ID</button>'+
             '<button class="f-copy-profile" data-uid="'+esc(f.id)+'" title="Copy VRC profile link">🔗</button>'+
+            '<button class="tag-manage-btn" data-tagfid="'+esc(f.id)+'" title="Manage tags">🏷</button>'+
           '</div>'+
+          (renderTagBadges(f.id)?'<div style="margin-top:1px">'+renderTagBadges(f.id)+'</div>':'')+
           '<div class="f-sub">'+subLine(f)+lastLoginChip+
             (plat?' <span class="plat-badge">'+plat+'</span>':'')+
             ' <span class="trust-badge '+tr.cls+'">'+tr.label+'</span>'+
@@ -3184,6 +3331,34 @@ function onLoginOk(userData){
 
 // ══ SIGN OUT ══
 document.getElementById('signOutBtn').addEventListener('click', function(){
+  // [v1.4.0] Show session summary before signing out
+  if(_sessionEventCount > 0 || Object.keys(_sessionOnlineLog).length > 0){
+    showSessionSummary();
+    // Add a "Sign Out" button to the summary overlay
+    setTimeout(function(){
+      var summ = document.querySelector('.session-summary');
+      if(summ){
+        var closeBtn = summ.querySelector('.ss-close');
+        if(closeBtn){
+          closeBtn.textContent = 'Stay';
+          var signOutFinal = document.createElement('button');
+          signOutFinal.className = 'ss-close';
+          signOutFinal.style.background = 'var(--red)';
+          signOutFinal.style.marginTop = '6px';
+          signOutFinal.textContent = 'Sign Out';
+          signOutFinal.addEventListener('click', function(){ doSignOut(); });
+          closeBtn.parentNode.appendChild(signOutFinal);
+        }
+      }
+    }, 50);
+    return;
+  }
+  doSignOut();
+});
+
+function doSignOut(){
+  var overlay = document.querySelector('.session-summary-overlay');
+  if(overlay) overlay.remove();
   apiLogout().catch(function(){});
   clearBgSession();
   _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _todayN=0;
@@ -3200,7 +3375,11 @@ document.getElementById('signOutBtn').addEventListener('click', function(){
   document.getElementById('twoFaWrap').style.display='none';
   _needs2fa=false;
   document.title = 'SC7';
-});
+  // [v1.4.0] Reset session tracking
+  _sessionStart = Date.now();
+  _sessionOnlineLog = {};
+  _sessionEventCount = 0;
+}
 
 // ══ BACKGROUND TRACKING TOGGLE ══
 document.getElementById('bgTrackBtn').addEventListener('click', function(){
@@ -3447,6 +3626,13 @@ document.getElementById('friendsList').addEventListener('click', function(e){
     try{
       navigator.clipboard.writeText(url).then(function(){ toast('Profile link copied','168,85,247'); });
     }catch(ex){ toast('Could not copy','255,100,100'); }
+    return;
+  }
+  // [v1.4.0] Tag manager button
+  var tagBtn = e.target.closest('.tag-manage-btn');
+  if(tagBtn){
+    e.stopPropagation();
+    showTagManager(tagBtn.dataset.tagfid);
     return;
   }
 });
@@ -4893,6 +5079,465 @@ renderFriends = function(){
     });
   }, 30000);
 })();
+
+// ══ [v1.4.0] ACTIVITY ALERT SYSTEM ══
+function showAlertToast(friendName, detail){
+  var el = document.createElement('div');
+  el.className = 'alert-toast';
+  el.innerHTML = '<div class="alert-name">🔔 '+esc(friendName)+'</div><div class="alert-detail">'+esc(detail)+'</div>';
+  document.body.appendChild(el);
+  el.addEventListener('click', function(){ el.classList.add('alert-out'); setTimeout(function(){ el.remove(); }, 300); });
+  setTimeout(function(){ if(el.parentNode){ el.classList.add('alert-out'); setTimeout(function(){ el.remove(); }, 300); } }, 6000);
+  // Vibrate on mobile if available
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
+}
+
+function checkActivityAlerts(friendId, type, detail){
+  var cfg = _activityAlerts[friendId];
+  if(!cfg) return;
+  var friend = _friends.find(function(f){ return f.id===friendId; });
+  var name = friend ? (friend.displayName||friend.username||friendId) : friendId;
+  if(type==='online' && cfg.online){
+    showAlertToast(name, 'Came online!');
+    playNotifSound(); playNotifSound();
+  }
+  if(type==='join' && cfg.world){
+    showAlertToast(name, detail||'Joined a world');
+  }
+}
+
+function openAlertConfig(){
+  var existing = document.querySelector('.alert-cfg-overlay');
+  if(existing) existing.remove();
+  var overlay = document.createElement('div');
+  overlay.className = 'alert-cfg-overlay';
+  var friends = _friends.slice().sort(function(a,b){ return a.displayName.localeCompare(b.displayName); });
+  var html = '<div class="alert-cfg-panel">';
+  html += '<h3>🔔 Activity Alerts</h3>';
+  html += '<div style="font-size:.55rem;color:var(--dim);margin-bottom:10px">Get notified when specific friends come online or join a world.</div>';
+  html += '<div style="display:flex;gap:6px;margin-bottom:12px"><input type="text" id="alertSearchInput" placeholder="Search friends…" style="flex:1;font-size:.55rem;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--ink)"></div>';
+  html += '<div id="alertFriendList" style="max-height:40vh;overflow-y:auto">';
+  friends.forEach(function(f){
+    var cfg = _activityAlerts[f.id] || {};
+    var onCls = cfg.online ? ' on' : '';
+    var wCls = cfg.world ? ' on' : '';
+    html += '<div class="alert-cfg-row" data-name="'+esc(f.displayName.toLowerCase())+'">';
+    html += '<label>'+esc(f.displayName)+'</label>';
+    html += '<span style="font-size:.42rem;color:var(--dim)">Online</span>';
+    html += '<div class="alert-cfg-toggle'+onCls+'" data-fid="'+f.id+'" data-key="online"></div>';
+    html += '<span style="font-size:.42rem;color:var(--dim)">World</span>';
+    html += '<div class="alert-cfg-toggle'+wCls+'" data-fid="'+f.id+'" data-key="world"></div>';
+    html += '</div>';
+  });
+  html += '</div>';
+  html += '<div style="display:flex;gap:6px;margin-top:12px"><button class="btn-sm" id="alertClearAll" style="font-size:.5rem">Clear All</button><button class="btn-sm" id="alertCloseBtn" style="font-size:.5rem;margin-left:auto;background:var(--teal);color:#fff;border-color:var(--teal)">Done</button></div>';
+  html += '</div>';
+  overlay.innerHTML = html;
+  overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+
+  overlay.querySelectorAll('.alert-cfg-toggle').forEach(function(tog){
+    tog.addEventListener('click', function(){
+      var fid = this.getAttribute('data-fid');
+      var key = this.getAttribute('data-key');
+      if(!_activityAlerts[fid]) _activityAlerts[fid] = {};
+      _activityAlerts[fid][key] = !_activityAlerts[fid][key];
+      this.classList.toggle('on');
+      // Clean up empty entries
+      if(!_activityAlerts[fid].online && !_activityAlerts[fid].world) delete _activityAlerts[fid];
+      saveAlerts();
+    });
+  });
+
+  document.getElementById('alertSearchInput').addEventListener('input', function(){
+    var q = this.value.toLowerCase();
+    overlay.querySelectorAll('.alert-cfg-row').forEach(function(row){
+      row.style.display = row.getAttribute('data-name').indexOf(q)>=0 ? '' : 'none';
+    });
+  });
+
+  document.getElementById('alertClearAll').addEventListener('click', function(){
+    _activityAlerts = {};
+    saveAlerts();
+    overlay.querySelectorAll('.alert-cfg-toggle').forEach(function(t){ t.classList.remove('on'); });
+    toast('All alerts cleared','255,160,80');
+  });
+
+  document.getElementById('alertCloseBtn').addEventListener('click', function(){ overlay.remove(); });
+}
+
+document.getElementById('alertCfgBtn').addEventListener('click', openAlertConfig);
+
+// ══ [v1.4.0] FRIEND GROUPS / TAGS ══
+function getTagsForFriend(fid){ return _friendTags[fid] || []; }
+
+function addTagToFriend(fid, tag){
+  if(!_friendTags[fid]) _friendTags[fid] = [];
+  tag = tag.trim().toLowerCase();
+  if(!tag || _friendTags[fid].indexOf(tag)>=0) return;
+  _friendTags[fid].push(tag);
+  saveTags();
+  getTagColor(tag); // ensure color assigned
+}
+
+function removeTagFromFriend(fid, tag){
+  if(!_friendTags[fid]) return;
+  _friendTags[fid] = _friendTags[fid].filter(function(t){ return t!==tag; });
+  if(!_friendTags[fid].length) delete _friendTags[fid];
+  saveTags();
+}
+
+function renderTagBadges(fid){
+  var tags = getTagsForFriend(fid);
+  if(!tags.length) return '';
+  return tags.map(function(t){
+    var c = getTagColor(t);
+    return '<span class="tag-badge" style="background:'+c+'22;color:'+c+';border:1px solid '+c+'44" onclick="event.stopPropagation();removeTagPrompt(\''+esc(fid)+'\',\''+esc(t)+'\')">'+esc(t)+' ×</span>';
+  }).join('');
+}
+
+function removeTagPrompt(fid, tag){
+  removeTagFromFriend(fid, tag);
+  renderFriends();
+  toast('Removed tag: '+tag,'255,160,80');
+}
+
+function showTagManager(fid){
+  var friend = _friends.find(function(f){ return f.id===fid; });
+  if(!friend) return;
+  var name = friend.displayName||friend.username||fid;
+  var currentTags = getTagsForFriend(fid);
+  var allTags = getAllTags();
+  var input = prompt('Tags for '+name+' (comma-separated).\nCurrent: '+(currentTags.join(', ')||'none')+'\nExisting tags: '+(allTags.join(', ')||'none'));
+  if(input===null) return;
+  _friendTags[fid] = input.split(',').map(function(t){ return t.trim().toLowerCase(); }).filter(function(t){ return t.length>0; });
+  if(!_friendTags[fid].length) delete _friendTags[fid];
+  _friendTags[fid] && _friendTags[fid].forEach(function(t){ getTagColor(t); });
+  saveTags();
+  renderFriends();
+  toast('Tags updated for '+name,'168,85,247');
+}
+
+function renderGroupsView(list){
+  var allTags = getAllTags();
+  if(!allTags.length){
+    list.innerHTML='<div class="empty"><div class="empty-ic">🏷</div><div class="empty-txt">No tags yet. Open a friend card and tap "🏷 Tag" to add one.</div></div>';
+    return;
+  }
+  var html = '<div style="padding:8px 0 4px"><span style="font-size:.7rem;font-weight:600;color:var(--teal)">Friend Groups</span></div>';
+  html += '<div class="tag-filter-row">';
+  html += '<div class="tag-chip'+(!_tagFilter?' on':'')+'" data-tag="" style="'+(!_tagFilter?'background:var(--teal);border-color:var(--teal)':'')+'">All</div>';
+  allTags.forEach(function(t){
+    var c = getTagColor(t);
+    var on = _tagFilter===t;
+    html += '<div class="tag-chip'+(on?' on':'')+'" data-tag="'+esc(t)+'" style="'+(on?'background:'+c+';border-color:'+c:'border-color:'+c+'66;color:'+c)+'">'+esc(t)+'</div>';
+  });
+  html += '</div>';
+
+  var tagsToShow = _tagFilter ? [_tagFilter] : allTags;
+  tagsToShow.forEach(function(tag){
+    var c = getTagColor(tag);
+    var members = _friends.filter(function(f){ return (_friendTags[f.id]||[]).indexOf(tag)>=0; });
+    members.sort(function(a,b){ var ao=isOnline(a)?0:1,bo=isOnline(b)?0:1; if(ao!==bo) return ao-bo; return a.displayName.localeCompare(b.displayName); });
+    var onCount = members.filter(function(f){ return isOnline(f); }).length;
+    html += '<div style="margin-top:12px"><div style="display:flex;align-items:baseline;gap:6px;margin-bottom:6px">';
+    html += '<span style="font-size:.65rem;font-weight:700;color:'+c+'">'+esc(tag)+'</span>';
+    html += '<span style="font-size:.5rem;color:var(--dim)">'+members.length+' member'+(members.length!==1?'s':'')+' · '+onCount+' online</span>';
+    html += '</div>';
+    members.forEach(function(f){
+      var dc = dotClass(f);
+      html += '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.6rem">';
+      html += '<span class="dot '+dc+'" style="width:6px;height:6px;border-radius:50%;flex-shrink:0"></span>';
+      html += '<span style="color:var(--ink)">'+esc(f.displayName)+'</span>';
+      if(isOnline(f) && _presence[f.id] && _presence[f.id].resolved && !_presence[f.id].resolved.special){
+        html += '<span style="font-size:.48rem;color:var(--dim);margin-left:auto">in '+esc(_presence[f.id].resolved.label||'')+'</span>';
+      }
+      html += '</div>';
+    });
+    html += '</div>';
+  });
+
+  list.innerHTML = html;
+
+  list.querySelectorAll('.tag-chip').forEach(function(chip){
+    chip.addEventListener('click', function(){
+      _tagFilter = this.getAttribute('data-tag');
+      renderFriends();
+    });
+  });
+}
+
+// ══ [v1.4.0] SESSION SUMMARY ══
+function trackSessionOnline(friendId, came){
+  if(!_sessionOnlineLog[friendId]) _sessionOnlineLog[friendId] = [];
+  _sessionOnlineLog[friendId].push({came:came, went:null});
+}
+function trackSessionOffline(friendId, went){
+  if(!_sessionOnlineLog[friendId]) return;
+  var arr = _sessionOnlineLog[friendId];
+  for(var i=arr.length-1;i>=0;i--){
+    if(!arr[i].went){ arr[i].went = went; break; }
+  }
+}
+
+function buildSessionSummary(){
+  var dur = Date.now() - _sessionStart;
+  var durMin = Math.round(dur/60000);
+  var durStr = durMin < 60 ? durMin+'m' : Math.floor(durMin/60)+'h '+((durMin%60))+'m';
+
+  // Who came online / went offline
+  var cameOnline = [], wentOffline = [];
+  Object.keys(_sessionOnlineLog).forEach(function(fid){
+    var friend = _friends.find(function(f){ return f.id===fid; });
+    var name = friend ? friend.displayName : fid;
+    var entries = _sessionOnlineLog[fid];
+    entries.forEach(function(e){
+      if(e.came) cameOnline.push(name);
+      if(e.went) wentOffline.push(name);
+    });
+  });
+  // Deduplicate
+  cameOnline = cameOnline.filter(function(n,i,a){ return a.indexOf(n)===i; });
+  wentOffline = wentOffline.filter(function(n,i,a){ return a.indexOf(n)===i; });
+
+  // Most active friend (most events)
+  var eventsByFriend = {};
+  // Scan presence for activity count approximation
+  Object.keys(_presence).forEach(function(fid){
+    if(!eventsByFriend[fid]) eventsByFriend[fid] = 0;
+    eventsByFriend[fid]++;
+  });
+  var mostActive = '';
+  var maxEv = 0;
+  Object.keys(eventsByFriend).forEach(function(fid){
+    if(eventsByFriend[fid]>maxEv){
+      maxEv = eventsByFriend[fid];
+      var fr = _friends.find(function(f){ return f.id===fid; });
+      mostActive = fr ? fr.displayName : fid;
+    }
+  });
+
+  // Top worlds this session
+  var topWorlds = [];
+  var wh = _worldVisitHistory;
+  var worldVCounts = {};
+  Object.keys(wh).forEach(function(wid){
+    var w = wh[wid];
+    var sessionVisits = (w.visits||[]).filter(function(v){ return new Date(v.ts).getTime() >= _sessionStart; });
+    if(sessionVisits.length) worldVCounts[w.name||wid] = sessionVisits.length;
+  });
+  topWorlds = Object.keys(worldVCounts).sort(function(a,b){ return worldVCounts[b]-worldVCounts[a]; }).slice(0,5);
+
+  return {
+    duration: durStr,
+    events: _sessionEventCount,
+    onlineNow: _friends.filter(function(f){ return isOnline(f); }).length,
+    totalFriends: _friends.length,
+    cameOnline: cameOnline,
+    wentOffline: wentOffline,
+    mostActive: mostActive,
+    topWorlds: topWorlds,
+    worldVisitCounts: worldVCounts
+  };
+}
+
+function showSessionSummary(){
+  var s = buildSessionSummary();
+  var existing = document.querySelector('.session-summary-overlay');
+  if(existing) existing.remove();
+  var overlay = document.createElement('div');
+  overlay.className = 'session-summary-overlay';
+  var html = '<div class="session-summary">';
+  html += '<h3>📋 Session Summary</h3>';
+  html += '<div class="ss-stat"><span class="ss-label">Session duration</span><span class="ss-val">'+s.duration+'</span></div>';
+  html += '<div class="ss-stat"><span class="ss-label">Events tracked</span><span class="ss-val">'+s.events+'</span></div>';
+  html += '<div class="ss-stat"><span class="ss-label">Currently online</span><span class="ss-val">'+s.onlineNow+' / '+s.totalFriends+'</span></div>';
+  if(s.mostActive) html += '<div class="ss-stat"><span class="ss-label">Most active</span><span class="ss-val">'+esc(s.mostActive)+'</span></div>';
+  if(s.cameOnline.length){
+    html += '<div class="ss-section"><h4>Came Online ('+s.cameOnline.length+')</h4>';
+    s.cameOnline.slice(0,10).forEach(function(n){ html += '<div class="ss-friend-row"><span class="dot on" style="width:5px;height:5px;border-radius:50%;background:var(--green)"></span>'+esc(n)+'</div>'; });
+    if(s.cameOnline.length>10) html += '<div style="font-size:.5rem;color:var(--dim)">+' + (s.cameOnline.length-10) + ' more</div>';
+    html += '</div>';
+  }
+  if(s.wentOffline.length){
+    html += '<div class="ss-section"><h4>Went Offline ('+s.wentOffline.length+')</h4>';
+    s.wentOffline.slice(0,10).forEach(function(n){ html += '<div class="ss-friend-row"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:var(--red)"></span>'+esc(n)+'</div>'; });
+    if(s.wentOffline.length>10) html += '<div style="font-size:.5rem;color:var(--dim)">+' + (s.wentOffline.length-10) + ' more</div>';
+    html += '</div>';
+  }
+  if(s.topWorlds.length){
+    html += '<div class="ss-section"><h4>Top Worlds</h4>';
+    s.topWorlds.forEach(function(w){ html += '<div class="ss-friend-row"><span style="color:var(--teal)">🌐</span> '+esc(w)+' <span style="color:var(--dim);margin-left:auto">'+s.worldVisitCounts[w]+' visits</span></div>'; });
+    html += '</div>';
+  }
+  html += '<button class="ss-close" onclick="this.closest(\'.session-summary-overlay\').remove()">Close</button>';
+  html += '</div>';
+  overlay.innerHTML = html;
+  overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+}
+
+// ══ [v1.4.0] WORLD ANALYTICS VIEW ══
+function recordWorldVisit(worldId, worldName, friendId, friendName){
+  if(!worldId) return;
+  if(!_worldVisitHistory[worldId]) _worldVisitHistory[worldId] = {name:worldName||worldId, visits:[]};
+  if(worldName && _worldVisitHistory[worldId].name === worldId) _worldVisitHistory[worldId].name = worldName;
+  _worldVisitHistory[worldId].visits.push({ts:new Date().toISOString(), friendId:friendId, friendName:friendName});
+  // Keep max 500 visits per world
+  if(_worldVisitHistory[worldId].visits.length > 500) _worldVisitHistory[worldId].visits = _worldVisitHistory[worldId].visits.slice(-500);
+  saveWorldHistory();
+}
+
+function renderAnalyticsView(list){
+  var html = '<div style="padding:8px 0 4px"><span style="font-size:.7rem;font-weight:600;color:var(--teal)">World Analytics</span><span style="font-size:.5rem;color:var(--dim);margin-left:8px">Tracking since first use</span></div>';
+
+  // Top worlds all-time
+  var worldTotals = {};
+  Object.keys(_worldVisitHistory).forEach(function(wid){
+    var w = _worldVisitHistory[wid];
+    worldTotals[wid] = {name:w.name, total:w.visits.length, recent:0, recentPrev:0};
+    var now = Date.now();
+    var dayMs = 86400000;
+    w.visits.forEach(function(v){
+      var age = now - new Date(v.ts).getTime();
+      if(age < dayMs) worldTotals[wid].recent++;
+      else if(age < 2*dayMs) worldTotals[wid].recentPrev++;
+    });
+  });
+
+  var sorted = Object.keys(worldTotals).map(function(wid){ return {id:wid, data:worldTotals[wid]}; });
+  sorted.sort(function(a,b){ return b.data.total - a.data.total; });
+
+  if(!sorted.length){
+    list.innerHTML='<div class="empty"><div class="empty-ic">📉</div><div class="empty-txt">No world visit data yet. Analytics build up as friends move between worlds.</div></div>';
+    return;
+  }
+
+  // Most visited worlds
+  html += '<div class="wa-card"><h4>Most Visited Worlds</h4>';
+  var maxV = sorted[0].data.total;
+  sorted.slice(0,15).forEach(function(w){
+    var pct = Math.round((w.data.total/maxV)*100);
+    var trend = '';
+    if(w.data.recent > w.data.recentPrev) trend = '<span class="wa-trend up">↑ '+w.data.recent+' today</span>';
+    else if(w.data.recent < w.data.recentPrev) trend = '<span class="wa-trend down">↓</span>';
+    else if(w.data.recent > 0) trend = '<span style="font-size:.42rem;color:var(--dim);margin-left:4px">'+w.data.recent+' today</span>';
+    html += '<div class="wa-bar-row">';
+    html += '<span class="wa-bar-label" onclick="showWorldDetail(\''+esc(w.id)+'\')">'+esc(w.data.name)+trend+'</span>';
+    html += '<div class="wa-bar-track"><div class="wa-bar-fill" style="width:'+pct+'%"></div></div>';
+    html += '<span class="wa-bar-count">'+w.data.total+'</span>';
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Trending (most visits in last 24h)
+  var trending = sorted.filter(function(w){ return w.data.recent > 0; }).sort(function(a,b){ return b.data.recent - a.data.recent; }).slice(0,10);
+  if(trending.length){
+    html += '<div class="wa-card"><h4>🔥 Trending Today</h4>';
+    trending.forEach(function(w){
+      html += '<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:.6rem">';
+      html += '<span style="color:var(--ink);cursor:pointer" onclick="showWorldDetail(\''+esc(w.id)+'\')">'+esc(w.data.name)+'</span>';
+      html += '<span style="color:var(--amber);font-weight:600;font-family:\'JetBrains Mono\',monospace">'+w.data.recent+' visits</span>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  // Unique worlds visited
+  html += '<div class="wa-card"><h4>📊 Stats</h4>';
+  html += '<div style="display:flex;gap:12px;flex-wrap:wrap">';
+  html += '<div style="text-align:center"><div style="font-size:1.2rem;font-weight:800;color:var(--teal);font-family:\'Space Grotesk\',sans-serif">'+sorted.length+'</div><div style="font-size:.48rem;color:var(--dim)">Unique Worlds</div></div>';
+  var totalVisits = sorted.reduce(function(s,w){ return s+w.data.total; },0);
+  html += '<div style="text-align:center"><div style="font-size:1.2rem;font-weight:800;color:var(--purple);font-family:\'Space Grotesk\',sans-serif">'+totalVisits+'</div><div style="font-size:.48rem;color:var(--dim)">Total Visits</div></div>';
+  var todayVisits = sorted.reduce(function(s,w){ return s+w.data.recent; },0);
+  html += '<div style="text-align:center"><div style="font-size:1.2rem;font-weight:800;color:var(--amber);font-family:\'Space Grotesk\',sans-serif">'+todayVisits+'</div><div style="font-size:.48rem;color:var(--dim)">Today</div></div>';
+  html += '</div></div>';
+
+  list.innerHTML = html;
+}
+
+// ══ [v1.4.0] DISCORD WEBHOOK ══
+function sendDiscordWebhook(friendName, eventType, detail){
+  if(!_discordEnabled || !_discordWebhook) return;
+  if(!_discordEvents[eventType]) return;
+  var colors = {online:0x86efac, offline:0xfb7185, join:0xc084fc, leave:0x818cf8};
+  var icons = {online:'🟢', offline:'🔴', join:'🌐', leave:'👋'};
+  var payload = {
+    embeds:[{
+      title: icons[eventType]+' '+(friendName||'Unknown'),
+      description: detail||eventType,
+      color: colors[eventType]||0xc084fc,
+      footer:{text:'SC7 Activity Tracker'},
+      timestamp: new Date().toISOString()
+    }]
+  };
+
+  // Send through the Cloudflare worker proxy
+  fetch(WORKER_URL+'/discord', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({webhookUrl:_discordWebhook, payload:payload})
+  }).catch(function(e){ console.warn('Discord webhook failed:', e); });
+}
+
+function openDiscordConfig(){
+  var existing = document.querySelector('.alert-cfg-overlay');
+  if(existing) existing.remove();
+  var overlay = document.createElement('div');
+  overlay.className = 'alert-cfg-overlay';
+  var html = '<div class="alert-cfg-panel">';
+  html += '<h3 style="color:#5865f2">💬 Discord Webhook</h3>';
+  html += '<div style="font-size:.55rem;color:var(--dim);margin-bottom:10px">Send friend activity events to a Discord channel via webhook. Requires the Cloudflare worker proxy.</div>';
+  html += '<div class="discord-cfg" style="border:none;padding:0">';
+  html += '<input id="dcWebhookUrl" type="text" placeholder="https://discord.com/api/webhooks/..." value="'+esc(_discordWebhook)+'">';
+  html += '<div class="dc-row"><label style="flex:1;font-size:.55rem;color:var(--ink)">Enable webhook</label><div class="alert-cfg-toggle'+(_discordEnabled?' on':'')+'" id="dcEnableToggle"></div></div>';
+  html += '<div style="font-size:.5rem;color:var(--dim);margin:8px 0 4px;font-weight:600">Events to send:</div>';
+  ['online','offline','join','leave'].forEach(function(evt){
+    html += '<div class="dc-row"><label style="flex:1;font-size:.55rem;color:var(--ink)">'+evt.charAt(0).toUpperCase()+evt.slice(1)+'</label><div class="alert-cfg-toggle dc-evt'+(_discordEvents[evt]?' on':'')+'" data-evt="'+evt+'"></div></div>';
+  });
+  html += '<div style="display:flex;gap:6px;margin-top:10px"><button class="dc-test" id="dcTestBtn">Send Test</button><button class="btn-sm" id="dcSaveBtn" style="font-size:.5rem;margin-left:auto;background:var(--teal);color:#fff;border-color:var(--teal)">Save & Close</button></div>';
+  html += '</div></div>';
+  overlay.innerHTML = html;
+  overlay.addEventListener('click', function(e){ if(e.target===overlay){ saveDcCfg(); overlay.remove(); } });
+  document.body.appendChild(overlay);
+
+  function saveDcCfg(){
+    _discordWebhook = document.getElementById('dcWebhookUrl').value.trim();
+    saveDiscordCfg();
+  }
+
+  document.getElementById('dcEnableToggle').addEventListener('click', function(){
+    _discordEnabled = !_discordEnabled;
+    this.classList.toggle('on');
+  });
+
+  overlay.querySelectorAll('.dc-evt').forEach(function(tog){
+    tog.addEventListener('click', function(){
+      var evt = this.getAttribute('data-evt');
+      _discordEvents[evt] = !_discordEvents[evt];
+      this.classList.toggle('on');
+    });
+  });
+
+  document.getElementById('dcTestBtn').addEventListener('click', function(){
+    saveDcCfg();
+    if(!_discordWebhook){ toast('Enter a webhook URL first','255,160,80'); return; }
+    var oldEnabled = _discordEnabled;
+    _discordEnabled = true;
+    _discordEvents.online = true;
+    sendDiscordWebhook('Test User', 'online', 'This is a test from SC7!');
+    _discordEnabled = oldEnabled;
+    toast('Test sent — check your Discord channel','88,101,242');
+  });
+
+  document.getElementById('dcSaveBtn').addEventListener('click', function(){
+    saveDcCfg();
+    overlay.remove();
+    toast('Discord webhook saved','88,101,242');
+  });
+}
+
+document.getElementById('discordCfgBtn').addEventListener('click', openDiscordConfig);
 
 // ══ WORLD DETAIL PANEL ══
 function showWorldDetail(worldId){

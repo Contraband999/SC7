@@ -24,7 +24,7 @@
 // Deploy at: dash.cloudflare.com → Workers & Pages → Create Worker
 // Bind to a route, then set SC7_WORKER_URL in index.html to match.
 
-const SC7_VERSION = '1.1.0';
+const SC7_VERSION = '1.1.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
 const USER_AGENT = 'SC7-ActivityLogger/1.0.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com'; // must match FIREBASE_BASE in index.html
@@ -52,6 +52,32 @@ export default {
     // Health check
     if (url.pathname === '/health') {
       return jsonResp({ ok: true, version: SC7_VERSION });
+    }
+
+    // [v1.1.1] Discord webhook proxy — avoids CORS
+    if (url.pathname === '/discord') {
+      if (request.method !== 'POST') {
+        return jsonResp({ error: 'POST only' }, 405);
+      }
+      try {
+        const body = await request.json();
+        if (!body.webhookUrl || !body.payload) {
+          return jsonResp({ error: 'Missing webhookUrl or payload' }, 400);
+        }
+        // Validate it's actually a Discord webhook URL
+        if (!body.webhookUrl.startsWith('https://discord.com/api/webhooks/') &&
+            !body.webhookUrl.startsWith('https://discordapp.com/api/webhooks/')) {
+          return jsonResp({ error: 'Invalid webhook URL' }, 400);
+        }
+        const dcResp = await fetch(body.webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body.payload),
+        });
+        return jsonResp({ ok: dcResp.ok, status: dcResp.status });
+      } catch (e) {
+        return jsonResp({ error: 'Discord proxy failed: ' + e.message }, 500);
+      }
     }
 
     // All VRC proxy calls go through /vrc/*
