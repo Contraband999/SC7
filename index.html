@@ -1128,7 +1128,8 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.3.7</span>
+        <span class="ver-tag">v1.3.8</span>
+        <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
         <button class="view-toggle" id="viewToggle" title="Compact view">▤</button>
@@ -1238,7 +1239,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.3.7</span>
+        <span class="ver-tag">v1.3.8</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1557,7 +1558,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.3.7';
+var SC7_VERSION = '1.3.8';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -1982,6 +1983,28 @@ function activityPath(friendId){
   return (authConfigured() && _authUid) ? ('sc7/activity/'+_authUid+'/'+friendId) : ('sc7/logs/'+friendId);
 }
 
+// [v1.3.8] Load today's event count from Firebase so the Events stat isn't always 0
+function loadTodayEventCount(){
+  if(!authConfigured()||!_authUid) return;
+  var todayPrefix = new Date().toISOString().slice(0,10).replace(/-/g,'_'); // e.g. "2026_12_01"
+  ensureAnonAuth().then(function(){
+    return fetch(fbUrl('sc7/activity/'+_authUid), {method:'GET'}).then(function(r){ return r.json(); });
+  }).then(function(allFriends){
+    if(!allFriends||typeof allFriends!=='object') return;
+    var count = 0;
+    Object.keys(allFriends).forEach(function(fid){
+      if(fid==='_presence') return;
+      var logs = allFriends[fid];
+      if(!logs||typeof logs!=='object') return;
+      Object.keys(logs).forEach(function(key){
+        if(key.indexOf(todayPrefix)===0) count++;
+      });
+    });
+    _todayN = count;
+    try{ document.getElementById('statEvents').textContent = count; }catch(e){}
+  }).catch(function(){});
+}
+
 function fbLogEvent(friendId, entry){
   var key = entry.ts.replace(/[.:#$/\[\]]/g,'_');
   return ensureAnonAuth().then(function(){
@@ -2152,27 +2175,44 @@ function detectChanges(friends){
     var st = f.status||'';
     var avatar = f.currentAvatarThumbnailImageUrl||'';
     var statusDesc = f.statusDescription||'';
+    var plat = f.last_platform||f.platform||'';
     if(!prev){
       resolveLocation(loc).then(function(resolved){
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat};
+        // [v1.3.8] Log initial state for friends already online at session start
+        if(nowOnline){
+          var initTs = new Date().toISOString();
+          if(!resolved.special){
+            logAndCount(f.id, {icon:'◉', type:'snapshot', text:'Already online in '+resolved.label, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, ts:initTs});
+          } else {
+            logAndCount(f.id, {icon:'◉', type:'snapshot', text:'Already online ('+resolved.label+')', ts:initTs});
+          }
+        }
       });
       return;
     }
 
     var ts = new Date().toISOString();
 
-    if(prev.status!==st && st){
-      logAndCount(f.id, {icon:'>', type:'status', text:'Status changed: '+(prev.status||'?')+' → '+st, statusOld:prev.status||null, statusNew:st, ts:ts});
+    if(prev.status!==st && (st || prev.status)){
+      logAndCount(f.id, {icon:'>', type:'status', text:'Status → '+(st||'(cleared)'), statusOld:prev.status||null, statusNew:st||null, ts:ts});
     }
 
     // [v1.2.8] Track status description changes
-    if(prev.statusDesc!==statusDesc && statusDesc && prev.statusDesc!==undefined){
-      logAndCount(f.id, {icon:'💬', type:'statusmsg', text:'Status message changed', statusOld:prev.statusDesc||'(none)', statusNew:statusDesc, ts:ts});
+    if(prev.statusDesc!==statusDesc && (statusDesc || prev.statusDesc)){
+      logAndCount(f.id, {icon:'💬', type:'statusmsg', text:'Status message: '+(statusDesc?'"'+statusDesc+'"':'(cleared)'), statusOld:prev.statusDesc||'(none)', statusNew:statusDesc||'(cleared)', ts:ts});
     }
 
     // [v1.2.8] Track avatar changes
     if(prev.avatar && prev.avatar!==avatar && avatar){
       logAndCount(f.id, {icon:'🎭', type:'avatar', text:'Changed avatar', avatarOld:prev.avatar, avatarNew:avatar, ts:ts});
+    }
+
+    // [v1.3.8] Track platform changes
+    var prevPlat = prev.platform||'';
+    var nowPlat = (f.last_platform||f.platform||'');
+    if(prevPlat && nowPlat && prevPlat!==nowPlat){
+      logAndCount(f.id, {icon:'💻', type:'platform', text:'Platform: '+prevPlat+' → '+nowPlat, ts:ts});
     }
 
     if(prev.online!==nowOnline){
@@ -2185,7 +2225,7 @@ function detectChanges(friends){
         } else {
           logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', ts:ts});
         }
-        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}};
+        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat};
       }
       return;
     }
@@ -2202,13 +2242,13 @@ function detectChanges(friends){
         } else {
           logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
         }
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat};
       });
       jobs.push(job);
       return;
     }
 
-    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc};
+    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat};
   });
   return Promise.all(jobs);
 }
@@ -2223,6 +2263,8 @@ function logIconClass(e){
   if(t==='status') return 'ic-status';
   if(t==='avatar') return 'ic-avatar';
   if(t==='statusmsg') return 'ic-statusmsg';
+  if(t==='platform') return 'ic-status';
+  if(t==='snapshot') return 'ic-online';
   return 'ic-online';
 }
 function logIconChar(e){
@@ -2233,6 +2275,8 @@ function logIconChar(e){
   if(t==='offline') return '–';
   if(t==='status') return '◆';
   if(t==='avatar') return '🎭';
+  if(t==='platform') return '💻';
+  if(t==='snapshot') return '◉';
   if(t==='statusmsg') return '💬';
   return '›';
 }
@@ -2874,6 +2918,7 @@ function loadFriends(){
     updateRefreshTime();
     // Update browser tab title
     document.title = 'SC7 (' + res[0].length + ' online)';
+    updateLastSeen();
     return detectChanges(_friends).then(function(){ renderFriends(); });
   });
 }
@@ -2886,15 +2931,22 @@ function updateRefreshTime(){
 }
 
 function startPoll(){
-  clearInterval(_pollTimer);
-  _pollTimer = setInterval(function(){
-    _countdownSec = _refreshTarget; // reset countdown
+  clearTimeout(_pollTimer);
+  function doPoll(){
+    _countdownSec = _refreshTarget;
     document.getElementById('refreshing').style.display='flex';
     loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
-    // [v1.2.2] Periodic checks
     checkAnnouncement();
     checkDisabled();
-  }, 60000);
+  }
+  // Use dynamic interval that respects _refreshTarget
+  function scheduleNext(){
+    _pollTimer = setTimeout(function(){
+      doPoll();
+      scheduleNext();
+    }, _refreshTarget * 1000);
+  }
+  scheduleNext();
 }
 
 // ══ SCROLL TO TOP BUTTON ══
@@ -3106,7 +3158,6 @@ function onLoginOk(userData){
   toast('Connected — '+(userData.displayName||'user'),'168,85,247');
   document.getElementById('refreshing').style.display='flex';
   loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
-  startPoll();
   startCountdown();
   startSessionTimer();
   // [v1.3.6] Auto-enable background tracking on every login
@@ -3119,6 +3170,7 @@ function onLoginOk(userData){
   checkDisabled();
   checkUserMessages();
   loadFriendNotes();
+  loadTodayEventCount();
   // Apply compact mode if saved
   if(_compactView){
     var ct = document.getElementById('compactToggle');
@@ -3136,7 +3188,7 @@ document.getElementById('signOutBtn').addEventListener('click', function(){
   clearBgSession();
   _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _todayN=0;
   _pendingUser=''; _pendingPass='';
-  clearInterval(_pollTimer);
+  clearTimeout(_pollTimer);
   try{ localStorage.removeItem('sc7_cookie'); localStorage.removeItem('sc7_cred'); }catch(e){}
   document.getElementById('appView').style.display='none';
   document.getElementById('accessView').style.display='flex';
@@ -3450,7 +3502,12 @@ function startCountdown(){
   updateCountdownUI();
   _countdownTimer = setInterval(function(){
     _countdownSec--;
-    if(_countdownSec<=0) _countdownSec=_refreshTarget;
+    if(_countdownSec<=0){
+      _countdownSec = _refreshTarget;
+      // Trigger actual refresh in sync with countdown
+      document.getElementById('refreshing').style.display='flex';
+      loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
+    }
     updateCountdownUI();
   }, 1000);
 }
@@ -4011,7 +4068,9 @@ var _refreshIdx = 1; // default 30s
     // Update countdown
     _refreshTarget = secs;
     _countdownSec = secs;
-    toast('Refresh interval: '+secs+'s', '29,233,182');
+    // Restart the countdown timer with new interval
+    startCountdown();
+    toast('Refresh interval: '+secs+'s', '168,85,247');
   });
 })();
 
@@ -4610,6 +4669,13 @@ document.documentElement.setAttribute('data-theme', _theme);
     updateIcon();
     toast(_theme==='dark'?'Dark mode':'Light mode','166,127,255');
   });
+})();
+
+// ══ [v1.3.8] RELOAD BUTTON ══
+(function(){
+  var btn = document.getElementById('reloadBtn');
+  if(!btn) return;
+  btn.addEventListener('click', function(){ location.reload(); });
 })();
 
 // ══ [v1.3.4] ACTIVITY HEATMAP ══
