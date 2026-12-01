@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v1.2.0
+// SC7 Discord Bot Worker — v1.3.0
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -14,14 +14,15 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v1.3.0 — DM-only mode: all commands except /help require DMs
 //   v1.2.0 — Ephemeral login/logout, /help, /whoami, rate limiting,
 //             timeouts, embed footers, improved analytics with world names
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.2.0';
+const BOT_VERSION = '1.3.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.2.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.3.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -339,6 +340,16 @@ async function handleCommand(interaction, env) {
     for (const o of interaction.data.options) opts[o.name] = o.value;
   }
   const discordUserId = interaction.member ? interaction.member.user.id : (interaction.user ? interaction.user.id : null);
+  const isGuild = !!interaction.guild_id; // true if used in a server, false if DM
+
+  // DM-only enforcement — only /help works in servers
+  if (isGuild && name !== 'help') {
+    return ephemeralReply(null, [embed(
+      '🔒 DMs Only',
+      'This bot works in **Direct Messages** only.\n\nSend me a DM and use your commands there — it\'s private and secure.\n\n💡 Right-click (or long-press) my name → **Message** to start.',
+      0xfbbf24
+    )]);
+  }
 
   // Rate limit check (exempt help/status/whoami)
   if (!['help', 'status', 'whoami'].includes(name)) {
@@ -350,7 +361,7 @@ async function handleCommand(interaction, env) {
   try {
     switch (name) {
       case 'help':
-        return cmdHelp();
+        return cmdHelp(isGuild);
       case 'login':
         return await cmdLogin(discordUserId, opts.username, opts.password);
       case 'logout':
@@ -398,8 +409,23 @@ async function handleCommand(interaction, env) {
   }
 }
 
-// /help
-function cmdHelp() {
+// /help — context-aware: in servers it tells people to DM, in DMs it shows full command list
+function cmdHelp(isGuild) {
+  // In a server: just tell them to DM the bot
+  if (isGuild) {
+    return ephemeralReply(null, [embed(
+      '📖 SC7 Bot',
+      '**This bot works in DMs only** for your privacy and security.\n\n' +
+      '**How to use:**\n' +
+      '1. Right-click (or long-press) my name\n' +
+      '2. Tap **Message**\n' +
+      '3. Use `/help` in our DM to see all commands\n\n' +
+      'Each person gets their own private session — your VRChat data stays between you and the bot.',
+      0x9333ea
+    )]);
+  }
+
+  // In DMs: show full command list
   const sections = [
     {
       name: '🔐 Account',
@@ -449,7 +475,7 @@ function cmdHelp() {
 
   const e = embed(
     '📖 SC7 Bot Commands',
-    '**Tip:** Use `/login` in DMs with the bot for privacy — your password won\'t be visible to others.',
+    'All commands work here in DMs — your data stays private.',
     0x9333ea,
     sections
   );
