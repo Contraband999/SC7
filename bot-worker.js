@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.1.0 — Detailed logging: platform, trust, bio, status text, platform changes, previous locations
 //   v2.0.0 — 24/7 activity logging: Cron polls friends every 5 min, logs to Firebase, API for calendar
 //   v1.5.0 — VRChat 2FA support: /verify command for email/TOTP verification after /login
 //   v1.4.0 — Server-gated access: only members of the home server can use the bot
@@ -23,9 +24,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.0.0';
+const BOT_VERSION = '2.1.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.0.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.1.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -1141,6 +1142,18 @@ function jsonResp(obj, status = 200, extraHeaders = {}) {
 }
 
 // ── Worker entry ──
+// ── Trust rank parser ──
+function parseTrust(tags) {
+  if (!tags || !Array.isArray(tags)) return '';
+  if (tags.includes('system_legend')) return 'Legendary';
+  if (tags.includes('system_trust_legend')) return 'Veteran';
+  if (tags.includes('system_trust_veteran')) return 'Trusted';
+  if (tags.includes('system_trust_trusted')) return 'Known';
+  if (tags.includes('system_trust_known')) return 'User';
+  if (tags.includes('system_trust_basic')) return 'New';
+  return 'Visitor';
+}
+
 // ── Activity Logging (Cron-driven) ──
 // Polls all linked users' VRC friends every 5 min, logs status changes to Firebase.
 // Firebase path: sc7/activity/{discordUserId}/{YYYY-MM-DD}/{timestamp}
@@ -1183,7 +1196,7 @@ async function pollUserFriends(discordUserId, userData) {
   const offlineFriends = await vrcFetchFriends(cookie, true);
   const allFriends = friends.concat(offlineFriends);
 
-  // Build current snapshot: { odisplayName: { status, location, ... } }
+  // Build current snapshot with maximum detail
   const current = {};
   for (const f of allFriends) {
     current[f.id] = {
@@ -1191,6 +1204,11 @@ async function pollUserFriends(discordUserId, userData) {
       status: f.status || 'offline',
       location: f.location || '',
       statusDesc: f.statusDescription || '',
+      platform: f.last_platform || f.platform || '',
+      avatar: f.currentAvatarThumbnailImageUrl || '',
+      bio: (f.bio || '').substring(0, 200),
+      trust: parseTrust(f.tags),
+      userIcon: f.userIcon || '',
     };
   }
 
@@ -1215,35 +1233,49 @@ async function pollUserFriends(discordUserId, userData) {
           friendId,
           name: cur.name,
           status: cur.status,
+          statusDesc: cur.statusDesc,
           location: cur.location,
+          platform: cur.platform,
+          trust: cur.trust,
+          bio: cur.bio,
         });
       }
       continue;
     }
 
-    // Status change (online/busy/ask me → offline, or vice versa)
     const wasOnline = old.status !== 'offline';
     const isOnline = cur.status !== 'offline';
 
     if (!wasOnline && isOnline) {
+      // Came online
       events.push({
         t: now,
         type: 'online',
         friendId,
         name: cur.name,
         status: cur.status,
+        statusDesc: cur.statusDesc,
         location: cur.location,
+        platform: cur.platform,
+        trust: cur.trust,
+        bio: cur.bio,
       });
     } else if (wasOnline && !isOnline) {
+      // Went offline
       events.push({
         t: now,
         type: 'offline',
         friendId,
         name: cur.name,
         prevStatus: old.status,
+        prevStatusDesc: old.statusDesc,
+        prevLocation: old.location,
+        prevPlatform: old.platform,
+        trust: cur.trust || old.trust,
+        onlineSince: old.onlineSince || '',
       });
     } else if (wasOnline && isOnline) {
-      // Status change while online (e.g. active → busy)
+      // Status change while online
       if (old.status !== cur.status) {
         events.push({
           t: now,
@@ -1252,6 +1284,22 @@ async function pollUserFriends(discordUserId, userData) {
           name: cur.name,
           from: old.status,
           to: cur.status,
+          fromDesc: old.statusDesc,
+          toDesc: cur.statusDesc,
+          platform: cur.platform,
+          location: cur.location,
+        });
+      }
+      // Status description change (custom status text)
+      if (old.statusDesc !== cur.statusDesc && cur.statusDesc) {
+        events.push({
+          t: now,
+          type: 'bio_change',
+          friendId,
+          name: cur.name,
+          from: old.statusDesc,
+          to: cur.statusDesc,
+          platform: cur.platform,
         });
       }
       // World/location change
@@ -1262,12 +1310,25 @@ async function pollUserFriends(discordUserId, userData) {
           friendId,
           name: cur.name,
           location: cur.location,
+          prevLocation: old.location,
+          platform: cur.platform,
+        });
+      }
+      // Platform change (switched from VR to Desktop, etc.)
+      if (old.platform !== cur.platform && cur.platform) {
+        events.push({
+          t: now,
+          type: 'platform_change',
+          friendId,
+          name: cur.name,
+          from: old.platform,
+          to: cur.platform,
         });
       }
     }
   }
 
-  // Check for friends who disappeared from the list (unfriended or went fully offline)
+  // Check for friends who disappeared from the list
   for (const [friendId, old] of Object.entries(prev)) {
     if (!current[friendId] && old.status !== 'offline') {
       events.push({
@@ -1276,6 +1337,10 @@ async function pollUserFriends(discordUserId, userData) {
         friendId,
         name: old.name,
         prevStatus: old.status,
+        prevStatusDesc: old.statusDesc,
+        prevLocation: old.location,
+        prevPlatform: old.platform,
+        trust: old.trust,
       });
     }
   }
