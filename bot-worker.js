@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v1.3.0
+// SC7 Discord Bot Worker — v1.4.0
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -14,15 +14,16 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v1.4.0 — Server-gated access: only members of the home server can use the bot
 //   v1.3.0 — DM-only mode: all commands except /help require DMs
 //   v1.2.0 — Ephemeral login/logout, /help, /whoami, rate limiting,
 //             timeouts, embed footers, improved analytics with world names
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.3.0';
+const BOT_VERSION = '1.4.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.3.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/1.4.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -332,6 +333,23 @@ function deferReply() {
   return jsonResp({ type: DEFERRED_CHANNEL_MESSAGE });
 }
 
+// ── Server membership gate ──
+// Only users in the home server (DISCORD_GUILD_ID) can use the bot.
+// Checked on every DM command — if they leave the server, they lose access.
+async function isServerMember(userId, env) {
+  if (!env.DISCORD_GUILD_ID || !env.DISCORD_BOT_TOKEN) return true; // skip if not configured
+  try {
+    const r = await fetchWithTimeout(
+      'https://discord.com/api/v10/guilds/' + env.DISCORD_GUILD_ID + '/members/' + userId,
+      { headers: { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN } },
+      5000
+    );
+    return r.status === 200;
+  } catch (e) {
+    return true; // fail open if Discord API is down — don't lock everyone out
+  }
+}
+
 // ── Command handlers ──
 async function handleCommand(interaction, env) {
   const { name } = interaction.data;
@@ -349,6 +367,18 @@ async function handleCommand(interaction, env) {
       'This bot works in **Direct Messages** only.\n\nSend me a DM and use your commands there — it\'s private and secure.\n\n💡 Right-click (or long-press) my name → **Message** to start.',
       0xfbbf24
     )]);
+  }
+
+  // Server membership gate — must be in the home server to use any command in DMs
+  if (!isGuild && name !== 'help') {
+    const isMember = await isServerMember(discordUserId, env);
+    if (!isMember) {
+      return ephemeralReply(null, [embed(
+        '🚫 Access Denied',
+        'You need to be a member of the SC7 server to use this bot.\n\nIf you were removed or left, you\'ll need an invite to rejoin.',
+        0xff4444
+      )]);
+    }
   }
 
   // Rate limit check (exempt help/status/whoami)
