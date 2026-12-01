@@ -21,12 +21,17 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.4.0';
+const BOT_VERSION = '1.4.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
 const USER_AGENT = 'SC7-DiscordBot/1.4.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
+
+// UTF-8 safe Base64 encode (btoa only handles Latin1)
+function b64Encode(str) {
+  return btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+}
 
 // Discord interaction types
 const PING = 1;
@@ -230,7 +235,7 @@ async function vrcLogin(discordUserId) {
   const creds = await getVrcCreds(discordUserId);
   if (!creds) throw new Error('You haven\'t linked your VRChat account yet. Use `/login` first.');
 
-  const authStr = btoa(creds.username + ':' + creds.password);
+  const authStr = b64Encode(creds.username + ':' + creds.password);
   const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
     headers: {
       'User-Agent': USER_AGENT,
@@ -518,7 +523,7 @@ async function cmdLogin(discordUserId, username, password) {
 
   // Test the credentials first
   try {
-    const authStr = btoa(username + ':' + password);
+    const authStr = b64Encode(username + ':' + password);
     const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
       headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
     });
