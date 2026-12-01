@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.0.0 — 24/7 activity logging: Cron polls friends every 5 min, logs to Firebase, API for calendar
 //   v1.5.0 — VRChat 2FA support: /verify command for email/TOTP verification after /login
 //   v1.4.0 — Server-gated access: only members of the home server can use the bot
 //   v1.3.0 — DM-only mode: all commands except /help require DMs
@@ -22,9 +23,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '1.6.1';
+const BOT_VERSION = '2.0.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/1.6.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.0.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -1132,14 +1133,174 @@ function chunkLines(lines, maxLen) {
   return chunks.length ? chunks : [''];
 }
 
-function jsonResp(obj, status = 200) {
+function jsonResp(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...extraHeaders },
   });
 }
 
 // ── Worker entry ──
+// ── Activity Logging (Cron-driven) ──
+// Polls all linked users' VRC friends every 5 min, logs status changes to Firebase.
+// Firebase path: sc7/activity/{discordUserId}/{YYYY-MM-DD}/{timestamp}
+
+async function pollAllUsers() {
+  // Get all linked Discord users
+  const users = await fbGet('sc7/discord-users');
+  if (!users) return { polled: 0, events: 0 };
+
+  let totalEvents = 0;
+  let polled = 0;
+
+  for (const [discordUserId, userData] of Object.entries(users)) {
+    if (!userData.authCookie && !userData.password) continue;
+
+    try {
+      const events = await pollUserFriends(discordUserId, userData);
+      totalEvents += events;
+      polled++;
+    } catch (e) {
+      // Skip users whose auth is broken — don't crash the whole poll
+      console.log('Poll failed for ' + discordUserId + ': ' + e.message);
+    }
+  }
+
+  return { polled, events: totalEvents };
+}
+
+async function pollUserFriends(discordUserId, userData) {
+  // Get a valid session cookie
+  let cookie;
+  try {
+    cookie = await vrcLogin(discordUserId);
+  } catch (e) {
+    return 0; // Can't auth — skip
+  }
+
+  // Fetch current friends list
+  const friends = await vrcFetchFriends(cookie, false);
+  const offlineFriends = await vrcFetchFriends(cookie, true);
+  const allFriends = friends.concat(offlineFriends);
+
+  // Build current snapshot: { odisplayName: { status, location, ... } }
+  const current = {};
+  for (const f of allFriends) {
+    current[f.id] = {
+      name: f.displayName,
+      status: f.status || 'offline',
+      location: f.location || '',
+      statusDesc: f.statusDescription || '',
+    };
+  }
+
+  // Get previous snapshot from Firebase
+  const prevSnapshot = await fbGet('sc7/snapshots/' + discordUserId);
+  const prev = prevSnapshot || {};
+
+  // Compare and log changes
+  const now = Date.now();
+  const dateStr = new Date(now).toISOString().split('T')[0]; // YYYY-MM-DD
+  const events = [];
+
+  for (const [friendId, cur] of Object.entries(current)) {
+    const old = prev[friendId];
+
+    if (!old) {
+      // New friend — log if they're online
+      if (cur.status !== 'offline') {
+        events.push({
+          t: now,
+          type: 'online',
+          friendId,
+          name: cur.name,
+          status: cur.status,
+          location: cur.location,
+        });
+      }
+      continue;
+    }
+
+    // Status change (online/busy/ask me → offline, or vice versa)
+    const wasOnline = old.status !== 'offline';
+    const isOnline = cur.status !== 'offline';
+
+    if (!wasOnline && isOnline) {
+      events.push({
+        t: now,
+        type: 'online',
+        friendId,
+        name: cur.name,
+        status: cur.status,
+        location: cur.location,
+      });
+    } else if (wasOnline && !isOnline) {
+      events.push({
+        t: now,
+        type: 'offline',
+        friendId,
+        name: cur.name,
+        prevStatus: old.status,
+      });
+    } else if (wasOnline && isOnline) {
+      // Status change while online (e.g. active → busy)
+      if (old.status !== cur.status) {
+        events.push({
+          t: now,
+          type: 'status_change',
+          friendId,
+          name: cur.name,
+          from: old.status,
+          to: cur.status,
+        });
+      }
+      // World/location change
+      if (old.location !== cur.location && cur.location) {
+        events.push({
+          t: now,
+          type: 'world_change',
+          friendId,
+          name: cur.name,
+          location: cur.location,
+        });
+      }
+    }
+  }
+
+  // Check for friends who disappeared from the list (unfriended or went fully offline)
+  for (const [friendId, old] of Object.entries(prev)) {
+    if (!current[friendId] && old.status !== 'offline') {
+      events.push({
+        t: now,
+        type: 'offline',
+        friendId,
+        name: old.name,
+        prevStatus: old.status,
+      });
+    }
+  }
+
+  // Save events to Firebase under the date
+  if (events.length > 0) {
+    for (const event of events) {
+      await fbPut('sc7/activity/' + discordUserId + '/' + dateStr + '/' + event.t + '_' + event.friendId, event);
+    }
+  }
+
+  // Update snapshot
+  await fbPut('sc7/snapshots/' + discordUserId, current);
+
+  // Update the day index (so the calendar knows which days have data)
+  if (events.length > 0) {
+    await fbPut('sc7/activity-days/' + discordUserId + '/' + dateStr, {
+      count: (await fbGet('sc7/activity-days/' + discordUserId + '/' + dateStr + '/count') || 0) + events.length,
+      lastUpdate: now,
+    });
+  }
+
+  return events.length;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1161,6 +1322,32 @@ export default {
     // Health check
     if (url.pathname === '/health') {
       return jsonResp({ ok: true, version: BOT_VERSION, commands: COMMANDS.length });
+    }
+
+    // Activity API — calendar data
+    // GET /api/activity/days?user=DISCORD_USER_ID — list of dates with activity
+    if (url.pathname === '/api/activity/days') {
+      const userId = url.searchParams.get('user');
+      if (!userId) return jsonResp({ error: 'user param required' }, 400);
+      const days = await fbGet('sc7/activity-days/' + userId);
+      return jsonResp({ days: days || {} }, 200, { 'Access-Control-Allow-Origin': '*' });
+    }
+
+    // GET /api/activity/day?user=DISCORD_USER_ID&date=YYYY-MM-DD — events for a specific day
+    if (url.pathname === '/api/activity/day') {
+      const userId = url.searchParams.get('user');
+      const date = url.searchParams.get('date');
+      if (!userId || !date) return jsonResp({ error: 'user and date params required' }, 400);
+      const events = await fbGet('sc7/activity/' + userId + '/' + date);
+      return jsonResp({ date, events: events || {} }, 200, { 'Access-Control-Allow-Origin': '*' });
+    }
+
+    // GET /api/activity/snapshot?user=DISCORD_USER_ID — current friend statuses
+    if (url.pathname === '/api/activity/snapshot') {
+      const userId = url.searchParams.get('user');
+      if (!userId) return jsonResp({ error: 'user param required' }, 400);
+      const snapshot = await fbGet('sc7/snapshots/' + userId);
+      return jsonResp({ snapshot: snapshot || {} }, 200, { 'Access-Control-Allow-Origin': '*' });
     }
 
     // Discord interactions endpoint
@@ -1187,5 +1374,12 @@ export default {
     }
 
     return jsonResp({ error: 'Unknown interaction type' }, 400);
+  },
+
+  // Cron trigger — runs every 5 minutes to poll VRC friend activity
+  async scheduled(event, env, ctx) {
+    // Make FIREBASE_BASE available (it's a constant, not a secret)
+    const result = await pollAllUsers();
+    console.log('Activity poll: ' + result.polled + ' users, ' + result.events + ' events');
   },
 };
