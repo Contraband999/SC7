@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.1.1
+// SC7 Discord Bot Worker — v2.2.0
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -14,6 +14,8 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.2.0 — New location verification: /relogin command to retry after confirming VRChat email,
+//            smart error detection for "new location" and "too many logins" with clear guidance
 //   v2.1.1 — Version bump
 //   v2.1.0 — Detailed logging: platform, trust, bio, status text, platform changes, previous locations
 //   v2.0.0 — 24/7 activity logging: Cron polls friends every 5 min, logs to Firebase, API for calendar
@@ -25,9 +27,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.1.1';
+const BOT_VERSION = '2.2.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.1.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.2.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -75,6 +77,10 @@ const COMMANDS = [
     name: 'verify',
     description: 'Enter your VRChat email verification code after /login',
     options: [{ name: 'code', description: 'The 6-digit code from your email', type: 3, required: true }],
+  },
+  {
+    name: 'relogin',
+    description: 'Retry login after confirming the VRChat "new location" email',
   },
   {
     name: 'session',
@@ -448,6 +454,8 @@ async function handleCommand(interaction, env) {
         return await cmdLogout(discordUserId);
       case 'verify':
         return await cmdVerify(discordUserId, opts.code);
+      case 'relogin':
+        return await cmdRelogin(discordUserId);
       case 'session':
         return await cmdSession(discordUserId, opts.cookie);
       case 'whoami':
@@ -516,6 +524,7 @@ function cmdHelp(isGuild) {
       value: [
         '`/login` — Link your VRChat account',
         '`/verify <code>` — Complete 2FA verification',
+        '`/relogin` — Retry login after confirming email',
         '`/session <cookie>` — Link via browser cookie (if login is blocked)',
         '`/logout` — Unlink your VRChat account',
         '`/whoami` — Check your linked account',
@@ -606,7 +615,40 @@ async function cmdLogin(discordUserId, username, password) {
 
     // No 2FA — direct login
     if (r.status !== 200) {
-      const errMsg = data.error ? data.error.message || data.error : (data.message || 'Unknown error');
+      const errMsg = data.error ? (data.error.message || JSON.stringify(data.error)) : (data.message || 'Unknown error');
+      const errLower = errMsg.toLowerCase();
+
+      // Detect "new location" verification emails
+      if (errLower.includes('new location') || errLower.includes('unusual location') || errLower.includes('verify your email') || errLower.includes('check your email') || errLower.includes('email verification')) {
+        // Save creds so /relogin can retry
+        await saveVrcCreds(discordUserId, username, password);
+        return ephemeralReply(null, [embed(
+          '📧 Email Verification Required',
+          'VRChat detected a login from a **new location** and sent a confirmation email.\n\n' +
+          '**Steps:**\n' +
+          '1️⃣ Check your email and click the **confirmation link**\n' +
+          '2️⃣ Wait a few seconds\n' +
+          '3️⃣ Run `/relogin` to retry the login\n\n' +
+          '⚠️ Don\'t spam `/login` — VRChat will block you with "too many places" if you try too many times.\n\n' +
+          '💡 *If `/relogin` still fails, use `/session` with your browser cookie instead.*',
+          0xfbbf24
+        )]);
+      }
+
+      // Detect "too many places" / rate limiting
+      if (errLower.includes('too many') || errLower.includes('rate limit') || errLower.includes('too frequently')) {
+        return ephemeralReply(null, [embed(
+          '🚫 Too Many Login Attempts',
+          'VRChat says: **' + errMsg + '**\n\n' +
+          'VRChat has temporarily blocked login attempts from your account.\n\n' +
+          '**What to do:**\n' +
+          '⏳ Wait **15–30 minutes** before trying `/login` again\n' +
+          '🌐 Or use `/session` to bypass login entirely — copy your auth cookie from [vrchat.com](https://vrchat.com) browser and paste it.\n\n' +
+          '💡 *To get your cookie: Open vrchat.com → F12 → Console → type `document.cookie` → copy the `auth=...` part.*',
+          0xff6b6b
+        )]);
+      }
+
       return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat says: **' + errMsg + '** (HTTP ' + r.status + ')\n\nDouble-check your username and password.', 0xff4444)]);
     }
 
@@ -685,6 +727,89 @@ async function cmdVerify(discordUserId, code) {
 
   if (!success) {
     return ephemeralReply(null, [embed('❌ Verification Failed', 'Code was rejected: ' + lastError + '\n\nCheck the code and try `/verify` again, or `/login` to start over.', 0xff4444)]);
+  }
+}
+
+// /relogin — retry login after confirming VRChat's "new location" email
+async function cmdRelogin(discordUserId) {
+  if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
+
+  // Get saved creds from Firebase
+  const creds = await getVrcCreds(discordUserId);
+  if (!creds || !creds.username || !creds.password) {
+    return ephemeralReply(null, [embed('❌ No Saved Credentials', 'No saved login found. Use `/login` first.', 0xff4444)]);
+  }
+
+  try {
+    const authStr = b64Encode(creds.username + ':' + creds.password);
+    const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
+      headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
+    });
+
+    const setCookie = r.headers.get('Set-Cookie') || '';
+    const data = await r.json();
+
+    // 2FA required
+    if (data.requiresTwoFactorAuth) {
+      const cookie = setCookie.split(';')[0];
+      _pending2FA[discordUserId] = { cookie, username: creds.username, expiry: Date.now() + 600000 };
+
+      const methods = data.requiresTwoFactorAuth || [];
+      const hasEmail = methods.includes('emailOtp');
+      const hasTotp = methods.includes('totp');
+      let instructions = '**' + creds.username + '** requires two-factor authentication.\n\n';
+      if (hasEmail) instructions += '📧 A verification code has been sent to your email.\n';
+      if (hasTotp) instructions += '🔑 Use the code from your authenticator app.\n';
+      instructions += '\nUse `/verify <code>` to complete login.\n\n⏱️ You have **10 minutes** before the code expires.';
+
+      return ephemeralReply(null, [embed('🔐 Verification Required', instructions, 0xfbbf24)]);
+    }
+
+    if (r.status !== 200) {
+      const errMsg = data.error ? (data.error.message || JSON.stringify(data.error)) : (data.message || 'Unknown error');
+      const errLower = errMsg.toLowerCase();
+
+      if (errLower.includes('new location') || errLower.includes('unusual location') || errLower.includes('verify your email') || errLower.includes('check your email')) {
+        return ephemeralReply(null, [embed(
+          '📧 Still Needs Verification',
+          'VRChat is still asking for email confirmation.\n\n' +
+          '**Make sure you:**\n' +
+          '1️⃣ Clicked the link in the **latest** email (check spam too)\n' +
+          '2️⃣ Waited at least **30 seconds** after clicking\n' +
+          '3️⃣ Then try `/relogin` again\n\n' +
+          '💡 *If this keeps failing, use `/session` with your browser cookie instead.*',
+          0xfbbf24
+        )]);
+      }
+
+      if (errLower.includes('too many') || errLower.includes('rate limit')) {
+        return ephemeralReply(null, [embed(
+          '🚫 Too Many Attempts',
+          'VRChat blocked further login attempts temporarily.\n\n' +
+          '⏳ Wait **15–30 minutes** then try `/relogin` again.\n' +
+          '🌐 Or use `/session` with your browser cookie to bypass this completely.',
+          0xff6b6b
+        )]);
+      }
+
+      return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat says: **' + errMsg + '**\n\nTry `/login` again or use `/session`.', 0xff4444)]);
+    }
+
+    // Success!
+    const cookie = setCookie.split(';')[0];
+    await saveVrcCreds(discordUserId, creds.username, creds.password, cookie);
+    _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
+    delete _pending2FA[discordUserId];
+
+    const displayName = data.displayName || creds.username;
+    return ephemeralReply(null, [embed(
+      '✅ Login Successful',
+      '**' + displayName + '** is now linked!\n\nThe new location was verified and login went through. All VRC commands are ready.\n\n💡 *This message is only visible to you.*',
+      0x4eff8a
+    )]);
+
+  } catch (e) {
+    return ephemeralReply(null, [embed('❌ Error', 'Could not reach VRChat API: ' + e.message, 0xff4444)]);
   }
 }
 
