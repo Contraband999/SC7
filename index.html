@@ -1128,11 +1128,11 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.3.6</span>
+        <span class="ver-tag">v1.3.7</span>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
         <button class="view-toggle" id="viewToggle" title="Compact view">▤</button>
-        <button class="btn-sm" id="bgTrackBtn" title="Keep tracking my friends' activity after I close this tab">Background: Off</button>
+        <button class="btn-sm bg-on" id="bgTrackBtn" title="Background logging runs automatically — toggle to pause">Background: On</button>
         <button class="btn-sm" id="refreshBtn" title="Refresh">&#8635;</button>
         <button class="btn-sm danger" id="signOutBtn">Sign out</button>
       </div>
@@ -1238,7 +1238,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.3.6</span>
+        <span class="ver-tag">v1.3.7</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1557,7 +1557,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.3.6';
+var SC7_VERSION = '1.3.7';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -1614,9 +1614,9 @@ function fbUrl(p){
   return base;
 }
 
-// ══ BACKGROUND TRACKING (opt-in) ══
-var _bgTrackingOn = false;
-try{ _bgTrackingOn = localStorage.getItem('sc7_bgtrack')==='1'; }catch(e){}
+// ══ BACKGROUND TRACKING (auto-on at login) ══
+var _bgTrackingOn = true;
+try{ var _btVal = localStorage.getItem('sc7_bgtrack'); if(_btVal==='0') _bgTrackingOn = false; else if(_btVal===null) _bgTrackingOn = true; }catch(e){}
 
 function syncBgSession(){
   if(!authConfigured() || !_authUid || !_me || !_authCookie) return Promise.resolve();
@@ -3109,8 +3109,11 @@ function onLoginOk(userData){
   startPoll();
   startCountdown();
   startSessionTimer();
+  // [v1.3.6] Auto-enable background tracking on every login
+  _bgTrackingOn = true;
+  try{ localStorage.setItem('sc7_bgtrack','1'); }catch(e){}
   updateBgBtn();
-  if(_bgTrackingOn) syncBgSession();
+  syncBgSession();
   // [v1.2.2+] Check announcements + disabled status + messages + notes
   checkAnnouncement();
   checkDisabled();
