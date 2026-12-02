@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.3.0
+// SC7 Discord Bot Worker — v2.3.1
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -14,6 +14,7 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.3.1 — Fix cookie extraction (extractAuthCookie for proper auth= parsing), deferred responses for login/verify/relogin, debug logging
 //   v2.3.0 — Bot now writes activity events to sc7/logs/{friendId}/ for web app calendar compatibility
 //   v2.2.2 — Fix: pending 2FA stored at sc7/pending2fa/ (saveVrcCreds was overwriting it)
 //   v2.2.1 — Persist pending 2FA state in Firebase (survives worker restarts/deploys)
@@ -30,7 +31,7 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.3.0';
+const BOT_VERSION = '2.3.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
 const USER_AGENT = 'SC7-DiscordBot/2.2.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
@@ -229,19 +230,53 @@ async function fetchWithTimeout(url, options = {}, timeout = VRC_TIMEOUT) {
 // ── VRChat auth (per Discord user) ──
 // In-memory session cache: { discordUserId: { cookie, expiry } }
 const _vrcSessions = {};
-// Pending 2FA is stored in Firebase (sc7/discord-users/{id}/pending2fa) so it survives worker restarts
+
+// Extract the auth cookie from VRChat response headers
+// Cloudflare Workers: headers.getSetCookie() returns array, headers.get('Set-Cookie') joins with ', '
+function extractAuthCookie(response) {
+  // Try getSetCookie first (array of individual Set-Cookie values)
+  if (typeof response.headers.getSetCookie === 'function') {
+    const cookies = response.headers.getSetCookie();
+    for (const c of cookies) {
+      const val = c.split(';')[0].trim();
+      if (val.startsWith('auth=')) return val;
+    }
+    // No auth= found, return first cookie
+    if (cookies.length > 0) return cookies[0].split(';')[0].trim();
+  }
+  // Fallback: headers.get (may be comma-joined)
+  const raw = response.headers.get('Set-Cookie') || '';
+  if (!raw) return '';
+  // Look for auth= specifically
+  const parts = raw.split(',');
+  for (const part of parts) {
+    const val = part.split(';')[0].trim();
+    if (val.startsWith('auth=')) return val;
+  }
+  return raw.split(';')[0].trim();
+}
+
+// Pending 2FA stored at separate top-level path so saveVrcCreds can't overwrite it
 
 // Pending 2FA stored at separate top-level path so saveVrcCreds can't overwrite it
 async function savePending2FA(discordUserId, cookie, username) {
-  await fbPut('sc7/pending2fa/' + discordUserId, {
-    cookie, username, expiry: Date.now() + 600000
-  });
+  const payload = { cookie, username, expiry: Date.now() + 600000 };
+  const r = await fbPut('sc7/pending2fa/' + discordUserId, payload);
+  // Verify the write succeeded by reading back
+  const check = await fbGet('sc7/pending2fa/' + discordUserId);
+  if (!check || !check.cookie) {
+    console.log('WARNING: savePending2FA write failed for ' + discordUserId + ' — read-back returned: ' + JSON.stringify(check));
+  } else {
+    console.log('savePending2FA OK for ' + discordUserId + ' — cookie length: ' + check.cookie.length);
+  }
 }
 
 async function getPending2FA(discordUserId) {
   const p = await fbGet('sc7/pending2fa/' + discordUserId);
+  console.log('getPending2FA for ' + discordUserId + ': ' + (p ? 'found (cookie len=' + (p.cookie||'').length + ', expiry=' + p.expiry + ', now=' + Date.now() + ')' : 'null'));
   if (!p || !p.cookie || !p.expiry) return null;
   if (Date.now() > p.expiry) {
+    console.log('getPending2FA: expired, clearing');
     await clearPending2FA(discordUserId);
     return null;
   }
@@ -317,7 +352,6 @@ async function vrcLogin(discordUserId) {
     },
   });
 
-  const setCookie = r.headers.get('Set-Cookie') || '';
   const data = await r.json();
 
   if (data.requiresTwoFactorAuth) {
@@ -329,7 +363,7 @@ async function vrcLogin(discordUserId) {
     throw new Error('VRC login failed: ' + errMsg + '. Use `/login` or `/session` to re-authenticate.');
   }
 
-  const cookie = setCookie.split(';')[0];
+  const cookie = extractAuthCookie(r);
   _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
   // Persist the new cookie
   await saveVrcCookie(discordUserId, cookie);
@@ -410,6 +444,27 @@ function ephemeralReply(content, embeds = []) {
 
 function deferReply() {
   return jsonResp({ type: DEFERRED_CHANNEL_MESSAGE });
+}
+
+function deferEphemeral() {
+  return jsonResp({ type: DEFERRED_CHANNEL_MESSAGE, data: { flags: EPHEMERAL } });
+}
+
+// Follow up on a deferred interaction by editing the original response
+async function followUp(interactionToken, appId, embeds) {
+  const url = 'https://discord.com/api/v10/webhooks/' + appId + '/' + interactionToken + '/messages/@original';
+  try {
+    const r = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ embeds: embeds, flags: EPHEMERAL }),
+    });
+    if (!r.ok) {
+      console.log('followUp PATCH failed: ' + r.status + ' ' + (await r.text()));
+    }
+  } catch (e) {
+    console.log('followUp error: ' + e.message);
+  }
 }
 
 // ── Server membership gate ──
@@ -610,12 +665,14 @@ async function cmdLogin(discordUserId, username, password) {
       headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
     });
 
-    const setCookie = r.headers.get('Set-Cookie') || '';
     const data = await r.json();
 
     // 2FA required — VRChat sends an email code
     if (data.requiresTwoFactorAuth) {
-      const cookie = setCookie.split(';')[0];
+      const cookie = extractAuthCookie(r);
+      if (!cookie) {
+        return ephemeralReply(null, [embed('❌ Login Error', 'VRChat did not return a session cookie. Try again or use `/session` with a browser cookie.', 0xff4444)]);
+      }
       // Store pending state in Firebase so /verify works even after worker restart
       await savePending2FA(discordUserId, cookie, username);
 
@@ -676,7 +733,7 @@ async function cmdLogin(discordUserId, username, password) {
     }
 
     // Success without 2FA
-    const cookie = setCookie.split(';')[0];
+    const cookie = extractAuthCookie(r);
     await saveVrcCreds(discordUserId, username, password, cookie);
     _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
     await clearPending2FA(discordUserId);
@@ -725,8 +782,8 @@ async function cmdVerify(discordUserId, code) {
       const data = await r.json();
       if (data.verified === true || r.status === 200) {
         // Update cookie if a new one was set
-        const newCookie = r.headers.get('Set-Cookie');
-        const finalCookie = newCookie ? newCookie.split(';')[0] : pending.cookie;
+        const newCookie = extractAuthCookie(r);
+        const finalCookie = newCookie || pending.cookie;
 
         _vrcSessions[discordUserId] = { cookie: finalCookie, expiry: Date.now() + 3600000 };
         await clearPending2FA(discordUserId);
@@ -768,12 +825,14 @@ async function cmdRelogin(discordUserId) {
       headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
     });
 
-    const setCookie = r.headers.get('Set-Cookie') || '';
     const data = await r.json();
 
     // 2FA required
     if (data.requiresTwoFactorAuth) {
-      const cookie = setCookie.split(';')[0];
+      const cookie = extractAuthCookie(r);
+      if (!cookie) {
+        return ephemeralReply(null, [embed('❌ Login Error', 'VRChat did not return a session cookie. Try again or use `/session`.', 0xff4444)]);
+      }
       await savePending2FA(discordUserId, cookie, creds.username);
 
       const methods = data.requiresTwoFactorAuth || [];
@@ -818,7 +877,7 @@ async function cmdRelogin(discordUserId) {
     }
 
     // Success!
-    const cookie = setCookie.split(';')[0];
+    const cookie = extractAuthCookie(r);
     await saveVrcCreds(discordUserId, creds.username, creds.password, cookie);
     _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
     await clearPending2FA(discordUserId);
@@ -1552,7 +1611,7 @@ async function pollUserFriends(discordUserId, userData) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // Register slash commands (hit this once manually)
@@ -1620,6 +1679,28 @@ export default {
 
     // Handle slash commands
     if (interaction.type === APPLICATION_COMMAND) {
+      const cmdName = interaction.data ? interaction.data.name : '';
+      // Defer slow commands (VRChat API calls) to avoid Discord 3s timeout
+      if (['login', 'verify', 'relogin'].includes(cmdName)) {
+        ctx.waitUntil((async () => {
+          try {
+            const result = await handleCommand(interaction, env);
+            // Extract content/embeds from the response body
+            const respBody = await result.clone().json();
+            const d = respBody.data || {};
+            const payload = { flags: EPHEMERAL };
+            if (d.content) payload.content = d.content;
+            if (d.embeds && d.embeds.length) payload.embeds = d.embeds;
+            await followUp(interaction.token, env.DISCORD_APP_ID, payload);
+          } catch (e) {
+            console.log('Deferred command error (' + cmdName + '): ' + e.message);
+            await followUp(interaction.token, env.DISCORD_APP_ID, [
+              { title: '❌ Error', description: e.message || 'Something went wrong.', color: 0xff4444, footer: { text: 'Made by Puro' } }
+            ]);
+          }
+        })());
+        return deferEphemeral();
+      }
       return await handleCommand(interaction, env);
     }
 
