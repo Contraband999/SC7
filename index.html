@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.2</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.3</div>
     </div>
 
     <!-- Credential form -->
@@ -1537,7 +1537,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.7.2</span>
+        <span class="ver-tag">v1.7.3</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1643,7 +1643,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.2</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.3</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1654,7 +1654,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.7.2<br>
+      SC7 Activity Logger &bull; v1.7.3<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1675,7 +1675,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.7.2</span>
+        <span class="ver-tag">v1.7.3</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1986,7 +1986,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.7.2';
+var SC7_VERSION = '1.7.3';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -2707,16 +2707,22 @@ function detectChanges(friends){
     var avatar = f.currentAvatarThumbnailImageUrl||'';
     var statusDesc = f.statusDescription||'';
     var plat = f.last_platform||f.platform||'';
+    var bio = f.bio||'';
+    var dname = f.displayName||'';
     if(!prev){
       resolveLocation(loc).then(function(resolved){
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname};
         // [v1.3.8] Log initial state for friends already online at session start
+        // [v1.7.2] Enriched snapshot with status, platform, status message
         if(nowOnline){
           var initTs = new Date().toISOString();
+          var snapPlat = platformLabel(f)||'Unknown';
+          var snapStatus = f.status||'active';
+          var snapStatusDesc = f.statusDescription||'';
           if(!resolved.special){
-            logAndCount(f.id, {icon:'◉', type:'snapshot', text:'Already online in '+resolved.label, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, ts:initTs});
+            logAndCount(f.id, {icon:'◉', type:'snapshot', text:'Online in '+resolved.label, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, platform:snapPlat, userStatus:snapStatus, statusDesc:snapStatusDesc, ts:initTs});
           } else {
-            logAndCount(f.id, {icon:'◉', type:'snapshot', text:'Already online ('+resolved.label+')', ts:initTs});
+            logAndCount(f.id, {icon:'◉', type:'snapshot', text:'Online — '+resolved.label, platform:snapPlat, userStatus:snapStatus, statusDesc:snapStatusDesc, ts:initTs});
           }
         }
       });
@@ -2746,9 +2752,24 @@ function detectChanges(friends){
       logAndCount(f.id, {icon:'💻', type:'platform', text:'Platform: '+prevPlat+' → '+nowPlat, ts:ts});
     }
 
+    // [v1.7.2] Track bio changes
+    var prevBio = prev.bio||'';
+    if(prevBio!==bio && (bio || prevBio)){
+      logAndCount(f.id, {icon:'📝', type:'bio', text:'Bio updated', bioOld:prevBio||'(empty)', bioNew:bio||'(cleared)', ts:ts});
+    }
+
+    // [v1.7.2] Track display name changes
+    var prevName = prev.displayName||'';
+    if(prevName && dname && prevName!==dname){
+      logAndCount(f.id, {icon:'✏️', type:'namechange', text:'Name: '+prevName+' → '+dname, nameOld:prevName, nameNew:dname, ts:ts});
+    }
+
     if(prev.online!==nowOnline){
       if(nowOnline){
-        logAndCount(f.id, {icon:'+', type:'online', text:'Came online', ts:ts});
+        var onPlat = platformLabel(f)||'Unknown';
+        var onStatus = f.status||'active';
+        var onStatusDesc = f.statusDescription||'';
+        logAndCount(f.id, {icon:'+', type:'online', text:'Came online on '+onPlat, platform:onPlat, userStatus:onStatus, statusDesc:onStatusDesc, ts:ts});
         playNotifSound();
         // [v1.5.0] Activity alerts + session tracking + discord
         checkActivityAlerts(f.id, 'online', 'Came online');
@@ -2756,17 +2777,18 @@ function detectChanges(friends){
         _sessionEventCount++;
         sendDiscordWebhook(f.displayName||f.username, 'online', 'Came online');
       } else {
+        var offPlat = platformLabel(f)||prev.platform||'Unknown';
         if(prev.resolved && !prev.resolved.special){
-          logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label+' (went offline)', world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
+          logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label+' — went offline', world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, platform:offPlat, lastStatus:prev.status||'', ts:ts});
           sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label+' (went offline)');
         } else {
-          logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', ts:ts});
+          logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:prev.status||'', ts:ts});
           sendDiscordWebhook(f.displayName||f.username, 'offline', 'Went offline');
         }
         // [v1.5.0] Session tracking
         trackSessionOffline(f.id, ts);
         _sessionEventCount++;
-        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat};
+        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat, bio:bio, displayName:dname};
       }
       return;
     }
@@ -2789,13 +2811,13 @@ function detectChanges(friends){
         } else {
           logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
         }
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname};
       });
       jobs.push(job);
       return;
     }
 
-    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat};
+    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname};
   });
   return Promise.all(jobs);
 }
@@ -2812,6 +2834,8 @@ function logIconClass(e){
   if(t==='statusmsg') return 'ic-statusmsg';
   if(t==='platform') return 'ic-status';
   if(t==='snapshot') return 'ic-online';
+  if(t==='bio') return 'ic-statusmsg';
+  if(t==='namechange') return 'ic-status';
   return 'ic-online';
 }
 function logIconChar(e){
@@ -2825,6 +2849,8 @@ function logIconChar(e){
   if(t==='platform') return '💻';
   if(t==='snapshot') return '◉';
   if(t==='statusmsg') return '💬';
+  if(t==='bio') return '📝';
+  if(t==='namechange') return '✏️';
   return '›';
 }
 
@@ -3415,16 +3441,14 @@ function buildLogPanel(f){
     '</div>';
   }
 
-  // ── More Info toggle (technical details) ──
-  var moreId = 'vrc-more-'+f.id.replace(/[^a-zA-Z0-9]/g,'_');
-  var moreItems = [];
-  if(f.id) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">User ID</span><span class="vrc-info-value" style="font-size:.42rem;word-break:break-all;color:var(--mute)">'+esc(f.id)+'</span></div>');
-  if(f.friendKey) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">Friend Key</span><span class="vrc-info-value" style="font-size:.42rem;word-break:break-all;color:var(--mute)">'+esc(f.friendKey)+'</span></div>');
-  if(f.state) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">State</span><span class="vrc-info-value">'+esc(f.state)+'</span></div>');
-  if(f.last_login) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">Login Time</span><span class="vrc-info-value" style="font-size:.45rem">'+esc(new Date(f.last_login).toLocaleString())+'</span></div>');
+  // ── Technical details (always visible per user preference) ──
+  var techItems = [];
+  if(f.id) techItems.push('<div class="vrc-info-item"><span class="vrc-info-label">User ID</span><span class="vrc-info-value" style="font-size:.42rem;word-break:break-all;color:var(--mute)">'+esc(f.id)+'</span></div>');
+  if(f.friendKey) techItems.push('<div class="vrc-info-item"><span class="vrc-info-label">Friend Key</span><span class="vrc-info-value" style="font-size:.42rem;word-break:break-all;color:var(--mute)">'+esc(f.friendKey)+'</span></div>');
+  if(f.state) techItems.push('<div class="vrc-info-item"><span class="vrc-info-label">State</span><span class="vrc-info-value">'+esc(f.state)+'</span></div>');
+  if(f.last_login) techItems.push('<div class="vrc-info-item"><span class="vrc-info-label">Login Time</span><span class="vrc-info-value" style="font-size:.45rem">'+esc(new Date(f.last_login).toLocaleString())+'</span></div>');
 
-  var moreHtml = moreItems.length ? '<div class="vrc-more-toggle" onclick="var d=document.getElementById(\''+moreId+'\');d.classList.toggle(\'show\');this.textContent=d.classList.contains(\'show\')?\'▲ Less Info\':\'▼ More Info\'">▼ More Info</div>'+
-    '<div class="vrc-more-details" id="'+moreId+'"><div class="vrc-info-grid">'+moreItems.join('')+'</div></div>' : '';
+  var techHtml = techItems.length ? '<div class="vrc-section"><div class="vrc-section-title">Technical</div><div class="vrc-info-grid">'+techItems.join('')+'</div></div>' : '';
 
   // ── Notes ──
   var noteText = (_notesCache[f.id] && _notesCache[f.id].text) ? _notesCache[f.id].text : '';
@@ -3445,7 +3469,7 @@ function buildLogPanel(f){
     langsHtml+
     groupsHtml+
     infoGridHtml+
-    moreHtml+
+    techHtml+
     noteHtml+
     // ── Activity Log ──
     '<div class="log-top">'+
@@ -3511,7 +3535,7 @@ function buildLogDetail(e, entries, idx){
   var html='';
   var type = e.type||'';
 
-  // World join/leave — show world name, instance, type, group, companions, duration
+  // World join/leave — show world name, instance, type, group, companions, duration, platform
   if((type==='join'||type==='leave') && e.world){
     html+='<div class="log-detail">';
     // World
@@ -3522,6 +3546,10 @@ function buildLogDetail(e, entries, idx){
     if(e.instanceId) html+='<div class="log-detail-row"><span class="log-detail-label">Instance</span><span class="log-detail-val">'+esc(e.instanceId)+(e.instanceType?' <span class="ld-instance-type '+instanceTypeCls(e.instanceType)+'">'+esc(e.instanceType)+'</span>':'')+'</span></div>';
     // Group
     if(e.group && e.group.name) html+='<div class="log-detail-row"><span class="log-detail-label">Group</span><span class="log-detail-val">'+esc(e.group.name)+(e.group.id?' <span style="color:var(--mute);font-size:.5rem">('+esc(e.group.id)+')</span>':'')+'</span></div>';
+    // Platform
+    if(e.platform) html+='<div class="log-detail-row"><span class="log-detail-label">Platform</span><span class="log-detail-val">'+esc(e.platform)+'</span></div>';
+    // Last status (for leave/offline combo)
+    if(e.lastStatus) html+='<div class="log-detail-row"><span class="log-detail-label">Last Status</span><span class="log-detail-val">'+esc(e.lastStatus)+'</span></div>';
     // Companions
     if(e.companions && e.companions.length){
       html+='<div class="log-detail-row"><span class="log-detail-label">With</span><span class="log-detail-val"><div class="log-companions">';
@@ -3569,15 +3597,53 @@ function buildLogDetail(e, entries, idx){
     html+='</div>';
   }
 
-  // Online/offline — simpler detail
+  // [v1.7.2] Online — show platform, status, status message
   if(type==='online'){
     html+='<div class="log-detail">';
-    html+='<div class="log-detail-row"><span class="log-detail-label">Event</span><span class="log-detail-val" style="color:var(--green)">Session started — user came online</span></div>';
+    html+='<div class="log-detail-row"><span class="log-detail-label">Event</span><span class="log-detail-val" style="color:var(--green)">Session started</span></div>';
+    if(e.platform) html+='<div class="log-detail-row"><span class="log-detail-label">Platform</span><span class="log-detail-val">'+esc(e.platform)+'</span></div>';
+    if(e.userStatus) html+='<div class="log-detail-row"><span class="log-detail-label">Status</span><span class="log-detail-val">'+esc(e.userStatus)+'</span></div>';
+    if(e.statusDesc) html+='<div class="log-detail-row"><span class="log-detail-label">Message</span><span class="log-detail-val" style="font-style:italic;color:var(--amber)">"'+esc(e.statusDesc)+'"</span></div>';
     html+='</div>';
   }
+  // [v1.7.2] Offline — show last platform and status
   if(type==='offline' && !e.world){
     html+='<div class="log-detail">';
-    html+='<div class="log-detail-row"><span class="log-detail-label">Event</span><span class="log-detail-val" style="color:var(--red)">Session ended — user went offline</span></div>';
+    html+='<div class="log-detail-row"><span class="log-detail-label">Event</span><span class="log-detail-val" style="color:var(--red)">Session ended</span></div>';
+    if(e.platform) html+='<div class="log-detail-row"><span class="log-detail-label">Platform</span><span class="log-detail-val">'+esc(e.platform)+'</span></div>';
+    if(e.lastStatus) html+='<div class="log-detail-row"><span class="log-detail-label">Last Status</span><span class="log-detail-val">'+esc(e.lastStatus)+'</span></div>';
+    html+='</div>';
+  }
+  // [v1.7.2] Bio change — show old → new bio text
+  if(type==='bio'){
+    html+='<div class="log-detail">';
+    html+='<div class="log-detail-row"><span class="log-detail-label">Before</span><span class="log-detail-val" style="font-size:.5rem;color:var(--mute);max-height:40px;overflow-y:auto;white-space:pre-wrap">'+esc(e.bioOld||'(empty)')+'</span></div>';
+    html+='<div class="log-detail-row"><span class="log-detail-label">After</span><span class="log-detail-val" style="font-size:.5rem;color:var(--ink);max-height:40px;overflow-y:auto;white-space:pre-wrap">'+esc(e.bioNew||'(cleared)')+'</span></div>';
+    html+='</div>';
+  }
+  // [v1.7.2] Name change — show old → new
+  if(type==='namechange'){
+    html+='<div class="log-detail">';
+    html+='<div class="log-status-change">';
+    html+='<span class="log-status-old">'+esc(e.nameOld||'')+'</span>';
+    html+='<span class="log-status-arrow">➜</span>';
+    html+='<span class="log-status-new">'+esc(e.nameNew||'')+'</span>';
+    html+='</div>';
+    html+='</div>';
+  }
+  // [v1.7.2] Snapshot — show platform, status, status message
+  if(type==='snapshot'){
+    html+='<div class="log-detail">';
+    if(e.platform) html+='<div class="log-detail-row"><span class="log-detail-label">Platform</span><span class="log-detail-val">'+esc(e.platform)+'</span></div>';
+    if(e.userStatus) html+='<div class="log-detail-row"><span class="log-detail-label">Status</span><span class="log-detail-val">'+esc(e.userStatus)+'</span></div>';
+    if(e.statusDesc) html+='<div class="log-detail-row"><span class="log-detail-label">Message</span><span class="log-detail-val" style="font-style:italic;color:var(--amber)">"'+esc(e.statusDesc)+'"</span></div>';
+    if(e.world) html+='<div class="log-detail-row"><span class="log-detail-label">World</span><span class="log-detail-val"><span class="ld-world-name" style="cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showWorldDetail(\''+esc(e.world.id||'')+'\')">'+esc(e.world.name||e.world.id||'?')+'</span></span></div>';
+    if(e.instanceType) html+='<div class="log-detail-row"><span class="log-detail-label">Instance</span><span class="log-detail-val">'+(e.instanceId?esc(e.instanceId):'')+' <span class="ld-instance-type '+instanceTypeCls(e.instanceType)+'">'+esc(e.instanceType)+'</span></span></div>';
+    if(e.companions && e.companions.length){
+      html+='<div class="log-detail-row"><span class="log-detail-label">With</span><span class="log-detail-val"><div class="log-companions">';
+      e.companions.forEach(function(c){ html+='<span class="log-companion-chip">'+esc(c.name||c.id)+'</span>'; });
+      html+='</div></span></div>';
+    }
     html+='</div>';
   }
 
