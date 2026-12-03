@@ -35,7 +35,12 @@
   --glow-p:rgba(232,121,249,.16);
   color-scheme:dark
 }
-html{overflow-x:hidden;max-width:100%}
+html{overflow-x:hidden;max-width:100%;scroll-behavior:smooth}
+/* [v1.6.0] Custom scrollbar */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(168,85,247,.15);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(168,85,247,.3)}
 body{
   width:100%;max-width:100%;min-height:100vh;
   background:var(--bg);
@@ -96,6 +101,10 @@ p.note{font-size:.69rem;color:var(--dim);line-height:1.6;margin-bottom:8px}
 
 /* [CHANGE 2] Monospace code font for data */
 .mono{font-family:'JetBrains Mono',monospace}
+
+/* [v1.6.0] Focus visible for keyboard navigation */
+*:focus-visible{outline:2px solid rgba(168,85,247,.5);outline-offset:2px;border-radius:4px}
+button:focus-visible{outline-offset:1px}
 
 /* ── Inputs ── */
 .field{display:flex;flex-direction:column;gap:5px}
@@ -226,6 +235,10 @@ input::placeholder{color:rgba(255,255,255,.22)}
 }
 .brand-card-animate{animation:borderGlow 6s ease infinite}
 
+/* [v1.6.0] Page entrance animation */
+@keyframes pageEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.page-enter{animation:pageEnter .4s cubic-bezier(.4,0,.2,1) both}
+
 /* ── ACCESS VIEW ── */
 #accessView{
   min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
@@ -305,7 +318,8 @@ input::placeholder{color:rgba(255,255,255,.22)}
   text-shadow:none;flex:1
 }
 .bar-user{font-size:.68rem;color:var(--dim);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bar-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+@media(max-width:480px){.bar-actions{gap:3px}.bar-actions .view-toggle,.bar-actions .sound-toggle,.bar-actions .session-timer,.bar-actions .bar-refresh-time,.bar-actions .countdown-bar{font-size:.5rem!important}.bar-actions .btn-sm{padding:4px 8px;font-size:.5rem}}
 .ver-tag{font-size:.53rem;color:rgba(255,255,255,.18);letter-spacing:.04em;font-family:'JetBrains Mono',monospace}
 /* [CHANGE 7] Last refreshed indicator */
 .bar-refresh-time{font-size:.53rem;color:rgba(168,85,247,.4);font-family:'JetBrains Mono',monospace}
@@ -313,8 +327,8 @@ input::placeholder{color:rgba(255,255,255,.22)}
 #appBody{padding-top:14px;display:flex;flex-direction:column;gap:14px}
 
 /* [CHANGE 8] Stats — now 4 tiles */
-.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-@media(max-width:420px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(max-width:480px){.stats-row{grid-template-columns:repeat(2,1fr)}}
 .stat-tile{
   background:rgba(140,120,255,.03);border:1px solid rgba(140,100,255,.1);
   border-radius:14px;padding:14px 10px;text-align:center;position:relative;overflow:hidden
@@ -329,7 +343,10 @@ input::placeholder{color:rgba(255,255,255,.22)}
   background:linear-gradient(90deg,transparent,rgba(168,85,247,.4),transparent);
   animation:beamsweep 8s ease-in-out infinite;pointer-events:none
 }
-.stat-tile .s-val{font-size:1.5rem;font-weight:900;color:var(--teal);line-height:1;text-shadow:0 0 20px rgba(168,85,247,.4);font-family:'JetBrains Mono',monospace}
+.stat-tile{transition:transform .2s,border-color .2s,box-shadow .2s}
+.stat-tile:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(0,0,0,.3)}
+.stat-tile .s-val{font-size:1.5rem;font-weight:900;color:var(--teal);line-height:1;text-shadow:0 0 20px rgba(168,85,247,.4);font-family:'JetBrains Mono',monospace;transition:transform .2s}
+.stat-tile:hover .s-val{transform:scale(1.05)}
 .stat-tile .s-label{font-size:.57rem;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
 /* [CHANGE 10] Different accent for different tiles */
 .stat-tile.purple-stat{border-color:rgba(232,121,249,.15)}
@@ -353,20 +370,25 @@ input::placeholder{color:rgba(255,255,255,.22)}
   font-family:'Manrope',sans-serif;color:#efefef;width:100%;outline:none;
   transition:border-color .2s,box-shadow .2s
 }
-#searchBox input:focus{border-color:rgba(168,85,247,.4);box-shadow:0 0 0 3px rgba(168,85,247,.08)}
+#searchBox input:focus{border-color:rgba(168,85,247,.5);box-shadow:0 0 0 3px rgba(168,85,247,.1),0 0 20px rgba(168,85,247,.06)}
+#searchBox:focus-within .search-icon{color:var(--teal);transition:color .2s}
 #searchBox input::placeholder{color:rgba(255,255,255,.22)}
 #searchXBtn{
   position:absolute;right:9px;top:50%;transform:translateY(-50%);
   background:none;border:none;color:var(--mute);cursor:pointer;font-size:.78rem;padding:2px;display:none
 }
 /* [CHANGE 12] Filter tabs with animated indicator */
-.filter-tabs{display:flex;gap:5px;flex-wrap:wrap}
+.filter-tabs{display:flex;gap:5px;flex-wrap:wrap;scroll-snap-type:x mandatory}
+@media(max-width:600px){.filter-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.filter-tabs::-webkit-scrollbar{display:none}.filter-tabs .ftab{scroll-snap-align:start;flex-shrink:0}}
 .ftab{
   padding:7px 13px;border-radius:20px;border:1px solid var(--border);
   background:var(--faint);font-size:.64rem;font-weight:700;color:var(--dim);
-  cursor:pointer;transition:all .2s;white-space:nowrap;letter-spacing:.03em
+  cursor:pointer;transition:all .2s;white-space:nowrap;letter-spacing:.03em;
+  user-select:none
 }
-.ftab.on{background:rgba(168,85,247,.11);border-color:rgba(168,85,247,.38);color:var(--teal);box-shadow:0 0 12px rgba(168,85,247,.12)}
+.ftab:hover:not(.on){background:rgba(255,255,255,.06);color:var(--ink)}
+.ftab:active{transform:scale(.95)}
+.ftab.on{background:rgba(168,85,247,.11);border-color:rgba(168,85,247,.38);color:var(--teal);box-shadow:0 0 12px rgba(168,85,247,.12),inset 0 1px 0 rgba(255,255,255,.05)}
 /* [CHANGE 13] Sort button */
 .sort-btn{
   padding:7px 10px;border-radius:8px;border:1px solid var(--border);
@@ -374,6 +396,30 @@ input::placeholder{color:rgba(255,255,255,.22)}
   cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px
 }
 .sort-btn:hover{background:rgba(255,255,255,.1);color:var(--ink)}
+
+/* [v1.6.0] Result count badge */
+.result-count{
+  font-size:.55rem;font-weight:700;color:var(--teal);
+  padding:3px 8px;border-radius:6px;
+  background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.2);
+  font-family:'JetBrains Mono',monospace;white-space:nowrap
+}
+/* [v1.6.0] Bio search active indicator */
+/* [v1.6.0] Quick tools bar */
+.quick-tools{
+  display:flex;gap:5px;flex-wrap:wrap;padding:4px 0 8px;align-items:center
+}
+.quick-tools .btn-sm{font-size:.52rem;padding:5px 10px;border-radius:8px}
+.quick-tools .btn-sm:active{transform:scale(.95)}
+.session-uptime{margin-left:auto;font-size:.48rem;color:var(--mute);font-family:'JetBrains Mono',monospace}
+
+.bio-search-active{
+  display:flex;align-items:center;gap:8px;
+  padding:6px 12px;border-radius:8px;
+  background:rgba(129,140,248,.08);border:1px solid rgba(129,140,248,.2);
+  font-size:.6rem;font-weight:600;color:var(--cyan);
+  animation:cardFadeIn .3s ease both
+}
 
 /* Refreshing */
 #refreshing{
@@ -422,9 +468,13 @@ input::placeholder{color:rgba(255,255,255,.22)}
 .f-name{font-size:.82rem;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:color .15s}
 .f-name{font-family:'Space Grotesk','Manrope',sans-serif}
 .f-name:hover{color:var(--teal)}
+/* [v1.6.0] Search highlight */
+.search-hl{background:rgba(168,85,247,.25);color:#fff;border-radius:2px;padding:0 1px}
 .f-sub{font-size:.63rem;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:5px}
-/* [CHANGE 18] Status message text */
-.f-status-msg{font-size:.58rem;color:rgba(255,255,255,.3);margin-top:1px;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* [v1.6.0] Status message text — click to expand */
+.f-status-msg{font-size:.58rem;color:rgba(255,255,255,.3);margin-top:1px;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:color .15s}
+.f-status-msg:hover{color:rgba(255,255,255,.5)}
+.f-status-msg.expanded{white-space:normal;word-break:break-word}
 .f-side{display:flex;align-items:center;gap:9px;flex-shrink:0}
 /* [CHANGE 19] Pulsing status dots */
 .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
@@ -478,10 +528,10 @@ input::placeholder{color:rgba(255,255,255,.22)}
 .f-log{
   display:none;border-top:1px solid rgba(255,255,255,.06);
   flex-direction:column;gap:0;padding:0 13px 13px;
-  /* [CHANGE 23] Smooth expand */
-  animation:slideDown .25s ease
+  /* [v1.6.0] Smooth expand */
+  animation:slideDown .3s cubic-bezier(.4,0,.2,1)
 }
-@keyframes slideDown{from{opacity:0;max-height:0}to{opacity:1;max-height:800px}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
 .f-card.open .f-log{display:flex}
 .log-top{display:flex;align-items:center;gap:8px;padding:10px 0 8px}
 .log-heading{font-size:.6rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);flex:1}
@@ -510,9 +560,10 @@ input::placeholder{color:rgba(255,255,255,.22)}
   border-radius:7px;font-size:.6rem;color:var(--dim);line-height:1.9;
   display:flex;flex-direction:column;gap:2px
 }
-.log-detail-row{display:flex;gap:6px;align-items:flex-start}
+.log-detail-row{display:flex;gap:8px;align-items:flex-start;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.02)}
+.log-detail-row:last-child{border-bottom:none}
 .log-detail-label{
-  color:rgba(168,85,247,.4);font-weight:700;min-width:72px;text-transform:uppercase;
+  color:rgba(168,85,247,.5);font-weight:700;min-width:72px;text-transform:uppercase;
   font-size:.52rem;letter-spacing:.04em;flex-shrink:0;font-family:'JetBrains Mono',monospace
 }
 .log-detail-val{color:var(--ink);font-family:'JetBrains Mono',monospace;word-break:break-all;font-size:.6rem}
@@ -532,6 +583,69 @@ input::placeholder{color:rgba(255,255,255,.22)}
   background:rgba(129,140,248,.08);border:1px solid rgba(129,140,248,.15);
   color:var(--cyan);font-weight:600;font-family:'JetBrains Mono',monospace
 }
+/* [v1.7.2] VRC-style profile panel */
+.vrc-profile{position:relative;overflow:hidden}
+.vrc-banner{position:relative;height:100px;background:linear-gradient(135deg,rgba(168,85,247,.15),rgba(29,233,182,.08));overflow:hidden;margin:-0px -13px 0}
+.vrc-banner img{width:100%;height:100%;object-fit:cover;opacity:.85}
+.vrc-banner-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(15,15,20,.95) 0%,rgba(15,15,20,.4) 50%,transparent 100%)}
+.vrc-header{position:relative;display:flex;align-items:flex-end;gap:10px;margin-top:-36px;padding:0 4px;z-index:2}
+.vrc-avatar{width:64px;height:64px;border-radius:12px;border:3px solid var(--glass);object-fit:cover;flex-shrink:0;background:var(--glass)}
+.vrc-avatar.ring-online{border-color:var(--green);box-shadow:0 0 12px rgba(134,239,172,.35)}
+.vrc-avatar.ring-busy{border-color:var(--amber);box-shadow:0 0 12px rgba(245,199,0,.3)}
+.vrc-avatar.ring-ask{border-color:var(--amber);box-shadow:0 0 12px rgba(245,199,0,.3)}
+.vrc-avatar.ring-join{border-color:var(--cyan);box-shadow:0 0 12px rgba(129,140,248,.3)}
+.vrc-avatar.ring-offline{border-color:var(--mute);opacity:.7}
+.vrc-identity{flex:1;min-width:0;padding-bottom:4px}
+.vrc-name{font-size:.78rem;font-weight:800;color:var(--fg);display:flex;align-items:center;gap:6px;line-height:1.2}
+.vrc-name .vrc-icon{width:16px;height:16px;border-radius:3px;vertical-align:middle}
+.vrc-username{font-size:.5rem;color:var(--mute);font-family:'JetBrains Mono',monospace;margin-top:1px}
+.vrc-status-row{display:flex;align-items:center;gap:6px;margin:8px 0 4px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.04)}
+.vrc-status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.vrc-status-dot.st-active{background:var(--green);box-shadow:0 0 8px rgba(134,239,172,.6)}
+.vrc-status-dot.st-join{background:#22d3ee;box-shadow:0 0 8px rgba(34,211,238,.5)}
+.vrc-status-dot.st-ask{background:var(--amber);box-shadow:0 0 8px rgba(245,199,0,.5)}
+.vrc-status-dot.st-busy{background:var(--red);box-shadow:0 0 8px rgba(251,113,133,.5)}
+.vrc-status-dot.st-offline{background:var(--mute)}
+.vrc-status-label{font-size:.6rem;font-weight:700;flex-shrink:0}
+.vrc-status-label.sl-active{color:var(--green)}
+.vrc-status-label.sl-join{color:#22d3ee}
+.vrc-status-label.sl-ask{color:var(--amber)}
+.vrc-status-label.sl-busy{color:var(--red)}
+.vrc-status-label.sl-offline{color:var(--mute)}
+.vrc-status-msg{font-size:.55rem;color:var(--dim);font-style:italic;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrc-badges{display:flex;gap:4px;margin:6px 0}
+.vrc-section{margin:8px 0 4px}
+.vrc-section-title{font-size:.5rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:rgba(168,85,247,.5);margin-bottom:4px;padding-bottom:3px;border-bottom:1px solid rgba(255,255,255,.04);font-family:'JetBrains Mono',monospace}
+.vrc-bio{font-size:.58rem;color:var(--dim);line-height:1.6;max-height:80px;overflow-y:auto;word-break:break-word;padding:4px 0}
+.vrc-links{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.vrc-link{font-size:.5rem;color:var(--cyan);text-decoration:none;padding:2px 8px;background:rgba(0,232,255,.06);border-radius:5px;border:1px solid rgba(0,232,255,.12);transition:background .15s}
+.vrc-link:hover{background:rgba(0,232,255,.12)}
+.vrc-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.vrc-info-item{display:flex;flex-direction:column;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,.02)}
+.vrc-info-label{font-size:.42rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-family:'JetBrains Mono',monospace;font-weight:600}
+.vrc-info-value{font-size:.55rem;color:var(--ink);font-weight:600;margin-top:1px}
+.vrc-location-card{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(29,233,182,.04);border:1px solid rgba(29,233,182,.1);margin:4px 0;cursor:pointer;transition:background .15s}
+.vrc-location-card:hover{background:rgba(29,233,182,.08)}
+.vrc-loc-icon{font-size:.8rem;flex-shrink:0}
+.vrc-loc-info{flex:1;min-width:0}
+.vrc-loc-world{font-size:.58rem;font-weight:700;color:var(--teal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrc-loc-type{display:inline-block;font-size:.42rem;padding:1px 5px;border-radius:3px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-left:4px}
+.vrc-loc-type.lt-public{background:rgba(134,239,172,.12);color:var(--green);border:1px solid rgba(134,239,172,.2)}
+.vrc-loc-type.lt-friends{background:rgba(129,140,248,.1);color:var(--cyan);border:1px solid rgba(129,140,248,.2)}
+.vrc-loc-type.lt-invite{background:rgba(232,121,249,.1);color:var(--purple);border:1px solid rgba(232,121,249,.2)}
+.vrc-loc-type.lt-group{background:rgba(245,199,0,.1);color:var(--amber);border:1px solid rgba(245,199,0,.2)}
+.vrc-loc-region{font-size:.42rem;color:var(--mute);text-transform:uppercase;font-family:'JetBrains Mono',monospace;margin-top:1px}
+.vrc-groups{display:flex;flex-wrap:wrap;gap:4px}
+.vrc-group-chip{font-size:.5rem;padding:3px 8px;background:rgba(232,121,249,.06);color:var(--purple);border-radius:5px;border:1px solid rgba(232,121,249,.12);font-weight:600}
+.vrc-langs{display:flex;flex-wrap:wrap;gap:4px}
+.vrc-lang-chip{font-size:.48rem;padding:2px 7px;background:rgba(129,140,248,.06);color:var(--cyan);border-radius:4px;border:1px solid rgba(129,140,248,.12);font-weight:600;text-transform:capitalize}
+.vrc-more-toggle{font-size:.5rem;color:var(--mute);cursor:pointer;text-align:center;padding:4px;margin:4px 0;border-radius:6px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04);transition:color .15s,background .15s}
+.vrc-more-toggle:hover{color:var(--teal);background:rgba(255,255,255,.04)}
+.vrc-more-details{display:none;margin:4px 0}
+.vrc-more-details.show{display:block}
+.vrc-note textarea{width:100%;padding:6px 8px;font-size:.55rem;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:6px;color:var(--fg);resize:vertical;font-family:inherit;box-sizing:border-box;min-height:40px}
+.vrc-note textarea:focus{border-color:rgba(168,85,247,.3);outline:none}
+
 .log-status-change{display:flex;align-items:center;gap:6px;margin-top:3px}
 .log-status-arrow{color:var(--amber);font-weight:800;font-size:.7rem}
 .log-status-old,.log-status-new{
@@ -554,6 +668,15 @@ input::placeholder{color:rgba(255,255,255,.22)}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
 /* [CHANGE 25] Better empty state with animation */
+/* [v1.6.0] Skeleton loading cards */
+.skel-list{display:flex;flex-direction:column;gap:7px}
+.skel-card{display:flex;align-items:center;gap:11px;padding:14px 13px;background:rgba(140,120,255,.025);border:1px solid rgba(140,100,255,.06);border-radius:14px}
+.skel-ava{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.04);flex-shrink:0;animation:skelPulse 1.5s ease infinite}
+.skel-lines{flex:1;display:flex;flex-direction:column;gap:6px}
+.skel-line{height:10px;border-radius:5px;background:rgba(255,255,255,.04);animation:skelPulse 1.5s ease infinite}
+.skel-line.w30{width:30%}.skel-line.w40{width:40%}.skel-line.w45{width:45%}.skel-line.w50{width:50%}.skel-line.w60{width:60%}.skel-line.w70{width:70%}
+@keyframes skelPulse{0%,100%{opacity:.4}50%{opacity:.8}}
+
 .empty{display:flex;flex-direction:column;align-items:center;gap:9px;padding:48px 20px;text-align:center}
 .empty-ic{font-size:1rem;font-weight:900;letter-spacing:.05em;animation:emptyGlow 3s ease infinite}
 @keyframes emptyGlow{0%,100%{color:rgba(168,85,247,.2);text-shadow:none}50%{color:rgba(168,85,247,.4);text-shadow:0 0 20px rgba(168,85,247,.2)}}
@@ -564,9 +687,11 @@ input::placeholder{color:rgba(255,255,255,.22)}
   position:fixed;bottom:max(70px,calc(env(safe-area-inset-bottom,0px)+60px));right:max(20px,env(safe-area-inset-right,0px));
   z-index:30;width:40px;height:40px;border-radius:50%;border:1px solid rgba(168,85,247,.3);
   background:rgba(2,2,8,.9);backdrop-filter:blur(10px);color:var(--teal);
-  font-size:1rem;cursor:pointer;display:none;align-items:center;justify-content:center;
+  font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;
   transition:opacity .2s,transform .2s;box-shadow:0 2px 16px rgba(0,0,0,.5)
 }
+#scrollTopBtn.show{opacity:1;pointer-events:auto}
 #scrollTopBtn:hover{transform:scale(1.1);box-shadow:0 0 20px rgba(168,85,247,.2)}
 
 /* ── OPERATOR VIEW ── */
@@ -670,6 +795,7 @@ input::placeholder{color:rgba(255,255,255,.22)}
   border-left:3px solid rgba(255,255,255,.3)
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
 
 /* shake */
 @keyframes quake{0%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}100%{transform:translateX(0)}}
@@ -692,8 +818,9 @@ input.shake{animation:quake .25s ease 2}
 .amber{background:rgba(255,215,64,.12)!important;color:var(--amber)!important;border-color:rgba(255,215,64,.2)!important}
 
 /* ══ v1.2.9 World Detail Panel ══ */
-.world-detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
-.world-detail-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;padding:0;position:relative}
+.world-detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .2s ease}
+.world-detail-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;padding:0;position:relative;animation:slideUp .25s ease}
+@keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 .world-detail-panel .wd-header{position:relative;overflow:hidden;border-radius:14px 14px 0 0}
 .world-detail-panel .wd-header img{width:100%;height:140px;object-fit:cover;display:block}
 .world-detail-panel .wd-header .wd-gradient{position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--bg2))}
@@ -722,7 +849,9 @@ input.shake{animation:quake .25s ease 2}
   line-height:1;flex-shrink:0
 }
 .f-star:hover{color:rgba(245,199,0,.5);transform:scale(1.2)}
-.f-star.starred{color:var(--amber);text-shadow:0 0 10px rgba(245,199,0,.5)}
+.f-star:active{transform:scale(.9)}
+.f-star.starred{color:var(--amber);text-shadow:0 0 10px rgba(245,199,0,.5);animation:starPop .3s ease}
+@keyframes starPop{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
 
 /* [v1.2.2] Filter tab counts */
 .ftab-count{
@@ -769,6 +898,9 @@ input.shake{animation:quake .25s ease 2}
 .compact .f-name{font-size:.72rem}
 .compact .f-sub{font-size:.56rem}
 .compact .f-status-msg{display:none}
+.compact .f-activity-bar{display:none}
+.compact .f-world-name{font-size:.48rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compact .dblclick-hint{display:none}
 .compact .trust-badge,.compact .plat-badge{font-size:.44rem;padding:0 4px}
 
 /* [v1.2.2] Sound toggle */
@@ -790,12 +922,16 @@ input.shake{animation:quake .25s ease 2}
 
 /* [v1.2.2] World name on card */
 .f-world-name{
-  font-size:.56rem;color:rgba(168,85,247,.4);margin-top:1px;
+  font-size:.56rem;color:rgba(168,85,247,.55);margin-top:2px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  font-family:'JetBrains Mono',monospace;max-width:200px;
-  display:flex;align-items:center;gap:3px
+  font-family:'JetBrains Mono',monospace;max-width:220px;
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 6px;border-radius:4px;
+  background:rgba(168,85,247,.04);cursor:default;
+  transition:color .15s,background .15s
 }
-.f-world-name::before{content:'🌐';font-size:.5rem}
+.f-world-name:hover{color:rgba(168,85,247,.8);background:rgba(168,85,247,.08)}
+.f-world-name::before{content:'';width:5px;height:5px;border-radius:50%;background:rgba(168,85,247,.4);flex-shrink:0}
 
 /* [v1.2.2] Version info panel */
 .version-panel{
@@ -863,7 +999,19 @@ input.shake{animation:quake .25s ease 2}
   background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
   border-radius:3px;padding:0 4px;font-size:.5rem;color:rgba(255,255,255,.25)
 }
-@media(max-width:600px){.kb-hint{display:none}}
+@media(max-width:600px){
+  .kb-hint{display:none}
+  .kbd{display:none}
+  .f-row{padding:10px 11px;gap:9px}
+  .f-ava{width:38px;height:38px}
+  .f-name{font-size:.76rem}
+  .f-copy-id,.f-copy-profile{font-size:.42rem!important;padding:1px 4px!important}
+  .filter-tabs{gap:3px}
+  .ftab{padding:6px 10px;font-size:.58rem}
+  .quick-tools .btn-sm{font-size:.48rem;padding:4px 8px}
+  .stat-tile{padding:10px 8px}
+  .stat-tile .s-val{font-size:1.2rem}
+}
 
 /* [v1.2.2] Notification badge on stat */
 .stat-notify{
@@ -880,14 +1028,16 @@ input.shake{animation:quake .25s ease 2}
   100%{box-shadow:none}
 }
 .f-card.just-online{animation:onlineGlow 2s ease 1}
+.f-card.recently-changed{border-left:2px solid var(--amber)}
+.f-card.recently-changed::after{content:'';position:absolute;top:0;right:0;width:6px;height:6px;background:var(--amber);border-radius:50%;margin:8px}
 
 /* [v1.2.2] Activity intensity bar */
 .f-activity-bar{
-  height:2px;background:rgba(255,255,255,.04);border-radius:1px;margin-top:3px;overflow:hidden
+  height:3px;background:rgba(255,255,255,.04);border-radius:2px;margin-top:3px;overflow:hidden
 }
 .f-activity-fill{
-  height:100%;border-radius:1px;transition:width .4s ease;
-  background:linear-gradient(90deg,var(--teal),var(--cyan))
+  height:100%;border-radius:2px;transition:width .5s cubic-bezier(.4,0,.2,1);
+  background:linear-gradient(90deg,var(--teal),var(--cyan),var(--purple))
 }
 
 /* [v1.2.2] Banned overlay on login */
@@ -901,6 +1051,76 @@ input.shake{animation:quake .25s ease 2}
 @keyframes bannedShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
 .banned-title{font-size:1.2rem;font-weight:900;color:var(--red);text-align:center}
 .banned-sub{font-size:.72rem;color:var(--dim);text-align:center;max-width:320px;line-height:1.6}
+
+/* [v1.7.0] Keyboard shortcut overlay */
+.kbd-overlay{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.kbd-panel{background:var(--bg2);border:1px solid var(--border);border-radius:16px;max-width:380px;width:100%;padding:20px 24px;position:relative}
+.kbd-panel h2{color:var(--teal);margin-bottom:12px;font-size:.75rem}
+.kbd-panel .kbd-close{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--mute);cursor:pointer;font-size:1rem;padding:4px}
+.kbd-panel .kbd-close:hover{color:var(--ink)}
+.kbd-row{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.kbd-row:last-child{border-bottom:none}
+.kbd-row kbd{background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.2);border-radius:5px;padding:2px 8px;font-size:.6rem;font-weight:700;color:var(--teal);font-family:'JetBrains Mono',monospace;min-width:28px;text-align:center;white-space:nowrap}
+.kbd-row .kbd-desc{font-size:.65rem;color:var(--dim);flex:1}
+
+/* [v1.7.0] Connection pulse indicator */
+.conn-indicator{display:flex;align-items:center;gap:5px;font-size:.5rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--green);font-family:'JetBrains Mono',monospace}
+.conn-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:connPulse 3s ease infinite}
+.conn-indicator.disconnected{color:var(--red)}
+.conn-indicator.disconnected .conn-dot{background:var(--red);box-shadow:0 0 8px var(--red)}
+.conn-indicator.slow{color:var(--amber)}
+.conn-indicator.slow .conn-dot{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.conn-latency{font-size:.4rem;opacity:.5;margin-left:1px}
+@keyframes connPulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* [v1.7.0] Friend card last seen badge */
+.last-seen-badge{font-size:.48rem;color:var(--mute);font-family:'JetBrains Mono',monospace;display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05)}
+
+/* [v1.7.0] Smooth view transitions */
+.view-fade-out{animation:viewFadeOut .15s ease both}
+.view-fade-in{animation:viewFadeIn .2s ease both}
+@keyframes viewFadeOut{to{opacity:0;transform:translateY(-4px)}}
+@keyframes viewFadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* [v1.7.0] Operator activity sparkline */
+.op-sparkline{display:flex;align-items:flex-end;gap:1px;height:24px;padding:4px 0}
+.op-spark-bar{flex:1;min-width:3px;max-width:8px;border-radius:2px 2px 0 0;background:rgba(232,121,249,.3);transition:height .3s ease}
+.op-spark-bar:hover{background:rgba(232,121,249,.6)}
+
+/* [v1.7.0] Improved status tooltip */
+.status-tooltip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:rgba(10,10,20,.95);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:.55rem;color:var(--ink);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:10}
+.stat-tile:hover .status-tooltip{opacity:1}
+
+/* [v1.7.0] Live activity ticker */
+.activity-ticker{display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:8px;border-radius:10px;background:rgba(168,85,247,.04);border:1px solid rgba(168,85,247,.1);overflow:hidden;font-size:.58rem;animation:slideUp .2s ease}
+.activity-ticker .tick-icon{width:6px;height:6px;border-radius:50%;flex-shrink:0;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.activity-ticker .tick-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.activity-ticker .tick-name{font-weight:700;color:var(--teal)}
+.activity-ticker .tick-time{font-size:.45rem;color:var(--mute);flex-shrink:0;font-family:'JetBrains Mono',monospace}
+
+/* [v1.7.0] Scroll-to-top floating button */
+.scroll-top-btn{position:fixed;bottom:24px;right:24px;z-index:150;width:40px;height:40px;border-radius:50%;background:rgba(168,85,247,.2);backdrop-filter:blur(12px);border:1px solid rgba(168,85,247,.3);color:var(--teal);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transform:translateY(16px);transition:opacity .25s,transform .25s,background .15s;pointer-events:none;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+.scroll-top-btn.visible{opacity:1;transform:translateY(0);pointer-events:auto}
+.scroll-top-btn:hover{background:rgba(168,85,247,.35)}
+@media(max-width:600px){.scroll-top-btn{bottom:16px;right:16px;width:36px;height:36px;font-size:.9rem}}
+
+/* [v1.7.0] Friend card micro-interactions */
+.f-card{transition:transform .12s ease,box-shadow .15s ease,border-color .15s ease}
+.f-card:active{transform:scale(.985)}
+
+/* [v1.7.0] Smooth loading skeleton shimmer */
+@keyframes skeletonShimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.skel-card .skel-ava,.skel-card .skel-line{background:linear-gradient(90deg,rgba(168,85,247,.04) 25%,rgba(168,85,247,.08) 50%,rgba(168,85,247,.04) 75%);background-size:200% 100%;animation:skeletonShimmer 1.5s ease-in-out infinite}
+
+/* [v1.7.0] Friends count badge on filter tabs */
+.ftab{transition:background .15s,color .15s,border-color .15s,transform .1s}
+.ftab:active{transform:scale(.95)}
+
+/* [v1.7.0] Better app bar hidden transition */
+#appBar{transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .2s}
+#appBar.bar-hidden{transform:translateY(-100%);opacity:0}
 
 /* [v1.5.0] Light theme */
 :root[data-theme="light"]{
@@ -963,13 +1183,31 @@ input.shake{animation:quake .25s ease 2}
 .heatmap-legend{display:flex;gap:4px;align-items:center;margin-top:8px;font-size:.45rem;color:var(--dim)}
 .heatmap-legend-cell{width:12px;height:12px;border-radius:2px}
 
+/* [v1.7.0] Auto-refresh progress bar */
+.refresh-progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:200;pointer-events:none}
+.refresh-progress-bar{height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--purple));border-radius:0 1px 1px 0;transition:width .3s linear}
+.refresh-progress-bar.active{transition:width .1s linear}
+.refresh-progress-bar.done{width:100%!important;opacity:0;transition:width .2s ease,opacity .4s ease .2s}
+
+/* [v1.7.0] Filter tab switch animation */
+#friendsList{transition:opacity .15s ease}
+#friendsList.switching{opacity:.4}
+
+/* [v1.7.0] Refresh pulse on stat tiles */
+@keyframes refreshPulse{0%{box-shadow:0 0 0 0 rgba(168,85,247,.3)}70%{box-shadow:0 0 0 8px rgba(168,85,247,0)}100%{box-shadow:0 0 0 0 rgba(168,85,247,0)}}
+.stat-tile.pulse-refresh{animation:refreshPulse .6s ease}
+
+/* [v1.7.0] Friend card double-click hint */
+.f-card .dblclick-hint{position:absolute;top:4px;right:4px;font-size:.4rem;color:var(--mute);opacity:0;transition:opacity .2s;pointer-events:none}
+.f-card:hover .dblclick-hint{opacity:.6}
+
 /* [v1.3.5] Auto-hide appbar on scroll */
 #appBar{transition:transform .3s ease}
 #appBar.bar-hidden{transform:translateY(-100%)}
 
 /* [v1.3.5] Status distribution bar */
-.status-dist{display:flex;height:4px;border-radius:2px;overflow:hidden;gap:1px;margin-top:6px;width:100%}
-.status-dist span{height:100%;border-radius:1px;transition:width .4s ease}
+.status-dist{display:flex;flex-wrap:wrap;height:auto;border-radius:3px;gap:1px;margin-top:6px;width:100%;background:rgba(255,255,255,.03);overflow:hidden}
+.status-dist > span:not([style*="display:flex"]){height:5px;border-radius:2px;transition:width .5s cubic-bezier(.4,0,.2,1)}
 
 /* [v1.3.5] Keyboard shortcut hint */
 .kbd{font-size:.42rem;font-family:'JetBrains Mono',monospace;padding:1px 5px;border-radius:3px;background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.15);color:var(--mute);margin-left:6px}
@@ -1157,7 +1395,7 @@ input.shake{animation:quake .25s ease 2}
 <button class="scroll-top" id="scrollTopBtn" title="Scroll to top">↑</button>
 
 <!-- ══ ACCESS CODE VIEW ══ -->
-<div id="accessView">
+<div id="accessView" class="page-enter">
   <div class="access-card">
 
     <!-- Brand -->
@@ -1179,33 +1417,34 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.5.0</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.2</div>
     </div>
 
     <!-- Credential form -->
     <div class="glass-card" style="display:flex;flex-direction:column;gap:13px">
       <div class="card-beam"></div>
+      <h3 style="color:var(--dim);font-size:.6rem;text-align:center;letter-spacing:.1em;margin-bottom:2px">SIGN IN WITH VRCHAT</h3>
       <div class="field">
-        <label>Your VRC username</label>
-        <input type="text" id="accessUser" placeholder="username or email" autocomplete="username" autocapitalize="none" spellcheck="false">
+        <label>VRChat Username or Email</label>
+        <input type="text" id="accessUser" placeholder="e.g. MyUsername" autocomplete="username" autocapitalize="none" spellcheck="false">
       </div>
       <div class="field">
-        <label>Your password</label>
+        <label>VRChat Password</label>
         <input type="password" id="accessPass" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="current-password">
       </div>
       <div class="field">
-        <label>Access code</label>
-        <input type="text" id="accessCodeInput" placeholder="Enter your access code" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <label>Access Code <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:.55rem;color:var(--mute)">(given by operator)</span></label>
+        <input type="text" id="accessCodeInput" placeholder="e.g. ABC123" autocomplete="off" autocapitalize="none" spellcheck="false">
       </div>
       <div class="errbox" id="accessErr"></div>
       <button class="btn btn-teal" id="accessBtn" style="width:100%">
-        <span id="accessBtnTxt">Continue</span>
+        <span id="accessBtnTxt">Sign In</span>
       </button>
     </div>
 
     <!-- Local notice -->
     <div class="local-notice">
-      <strong>This operation is run locally</strong> and your info won't be logged.
+      <strong>Your credentials are sent directly to VRChat</strong> — nothing is stored on our end.
     </div>
 
     <div class="divider">or</div>
@@ -1284,10 +1523,12 @@ input.shake{animation:quake .25s ease 2}
 
 <!-- ══ APP VIEW ══ -->
 <div id="appView">
+  <div class="refresh-progress" id="refreshProgress"><div class="refresh-progress-bar" id="refreshProgressBar"></div></div>
   <div id="appBar">
     <div class="bar-inner">
       <div class="bar-logo">SC7</div>
       <span class="bar-ratio" id="barRatio"></span>
+      <div class="conn-indicator" id="connStatus"><span class="conn-dot"></span>LIVE</div>
       <div class="bar-user" id="barUser"></div>
       <div class="bar-actions">
         <div class="countdown-bar" id="countdownBar">
@@ -1296,7 +1537,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.5.0</span>
+        <span class="ver-tag">v1.7.2</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1310,7 +1551,7 @@ input.shake{animation:quake .25s ease 2}
 
   <div id="appBody">
     <div class="stats-row">
-      <div class="stat-tile"><div class="s-val" id="statOnline">—</div><div class="s-label">Online</div></div>
+      <div class="stat-tile"><div class="s-val" id="statOnline">—</div><span id="onlineTrend" style="font-size:.42rem;font-weight:700;font-family:'JetBrains Mono',monospace;opacity:0;transition:opacity .3s;display:block;margin-top:1px"></span><div class="s-label">Online</div></div>
       <div class="stat-tile cyan-stat"><div class="s-val" id="statInWorld">—</div><div class="s-label">In World</div></div>
       <div class="stat-tile purple-stat"><div class="s-val" id="statTotal">—</div><div class="s-label">Friends</div></div>
       <div class="stat-tile amber-stat"><div class="s-val" id="statEvents">—</div><div class="s-label">Events</div></div>
@@ -1318,21 +1559,23 @@ input.shake{animation:quake .25s ease 2}
       <div class="stat-tile" style="border-color:rgba(130,80,230,.15)"><div class="s-val" style="color:var(--purple)" id="statWorlds">—</div><div class="s-label">Worlds</div></div>
     </div>
     <div class="status-dist" id="statusDist"></div>
-    <!-- [v1.5.0] Quick tools bar -->
-    <div style="display:flex;gap:5px;flex-wrap:wrap;padding:4px 0 8px;align-items:center">
-      <button class="btn-sm" id="exportFriendsCsvBtn" style="font-size:.5rem" title="Export friends to CSV">📥 Export CSV</button>
-      <button class="btn-sm" id="refreshIntervalBtn" style="font-size:.5rem" title="Change auto-refresh interval">⏱ <span id="refreshIntervalLabel">30s</span></button>
-      <button class="btn-sm" id="bioSearchBtn" style="font-size:.5rem" title="Search friend bios">🔍 Bio Search</button>
-      <button class="btn-sm" id="friendStatsBtn" style="font-size:.5rem" title="Show friend stats breakdown">📈 Stats</button>
-      <button class="btn-sm" id="alertCfgBtn" style="font-size:.5rem" title="Configure activity alerts">🔔 Alerts</button>
-      <button class="btn-sm" id="discordCfgBtn" style="font-size:.5rem" title="Discord webhook settings">💬 Discord</button>
-      <span style="margin-left:auto;font-size:.48rem;color:var(--mute)" id="sessionUptimeDisplay">Session: 0m</span>
+    <!-- [v1.6.0] Quick tools bar — improved layout -->
+    <div class="quick-tools">
+      <button class="btn-sm" id="exportFriendsCsvBtn" title="Export friends to CSV">📥 CSV</button>
+      <button class="btn-sm" id="exportFriendsJsonBtn" title="Export friends to JSON">📥 JSON</button>
+      <button class="btn-sm" id="refreshIntervalBtn" title="Change auto-refresh interval">⏱ <span id="refreshIntervalLabel">30s</span></button>
+      <button class="btn-sm" id="bioSearchBtn" title="Search friend bios">🔍 Bio</button>
+      <button class="btn-sm" id="friendStatsBtn" title="Show friend stats breakdown">📈 Stats</button>
+      <button class="btn-sm" id="alertCfgBtn" title="Configure activity alerts">🔔 Alerts</button>
+      <button class="btn-sm" id="discordCfgBtn" title="Discord webhook settings">💬 Discord</button>
+      <button class="btn-sm" id="copyOnlineBtn" title="Copy list of online friends to clipboard">📋 Online</button>
+      <span class="session-uptime" id="sessionUptimeDisplay">Session: 0m</span>
     </div>
 
     <div class="ctrl-row">
       <div id="searchBox">
         <span class="search-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-        <input type="text" id="searchInput" placeholder="Search friends…">
+        <input type="text" id="searchInput" placeholder="Search name, status, username…">
         <span class="kbd" id="kbdHint">Ctrl+K</span>
         <button id="searchXBtn">&#10005;</button>
       </div>
@@ -1353,14 +1596,26 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <button class="sort-btn" id="sortBtn" title="Change sort order">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M3 12h12M3 18h6"/></svg>
-        <span id="sortLabel">A-Z</span>
+        <span id="sortLabel">Status</span>
       </button>
+      <span id="resultCount" class="result-count" style="display:none"></span>
     </div>
+
+    <div id="bioSearchIndicator" class="bio-search-active" style="display:none">
+      <span>Bio search active</span>
+      <button id="clearBioSearch" class="btn-sm" style="padding:2px 8px;font-size:.55rem">Clear</button>
+    </div>
+
+    <div id="activityTicker" class="activity-ticker" style="display:none"></div>
 
     <div id="refreshing"><span class="spin">&#8635;</span> Refreshing…</div>
 
     <div id="friendsList">
-      <div class="empty"><div class="empty-ic">&#9701; &#9700; &#9701;</div><div class="empty-txt">Loading friends…</div></div>
+      <div class="skel-list">
+        <div class="skel-card"><div class="skel-ava"></div><div class="skel-lines"><div class="skel-line w60"></div><div class="skel-line w40"></div></div></div>
+        <div class="skel-card"><div class="skel-ava"></div><div class="skel-lines"><div class="skel-line w50"></div><div class="skel-line w30"></div></div></div>
+        <div class="skel-card"><div class="skel-ava"></div><div class="skel-lines"><div class="skel-line w70"></div><div class="skel-line w45"></div></div></div>
+      </div>
     </div>
 
     <!-- [v1.2.8] Contact Operator -->
@@ -1388,16 +1643,24 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.5.1</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.2</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
       <div class="vp-row"><span class="vp-label">Refresh interval</span><span class="vp-val" id="vpInterval">60s</span></div>
+      <div class="vp-row"><span class="vp-label">Last refresh</span><span class="vp-val" id="vpLastRefresh" style="color:var(--green)">—</span></div>
+      <div class="vp-row"><span class="vp-label">Refreshes</span><span class="vp-val" id="vpRefreshCount" style="color:var(--cyan)">0</span></div>
+      <div class="vp-row"><span class="vp-label">Peak online</span><span class="vp-val" id="vpPeakOnline" style="color:var(--green)">0</span></div>
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.5.0<br>
+      SC7 Activity Logger &bull; v1.7.2<br>
       Built for VRChat companion tracking
+      <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
+        <span style="font-size:.45rem;color:var(--mute)">•</span>
+        <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="window.scrollTo({top:0,behavior:'smooth'})">Back to top</span>
+      </div>
       <div class="puro-brand">
         <div class="puro-logo">P</div>
         <div class="puro-text">Made by <strong>Puro</strong></div>
@@ -1412,7 +1675,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.5.0</span>
+        <span class="ver-tag">v1.7.2</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1425,6 +1688,12 @@ input.shake{animation:quake .25s ease 2}
       <div class="op-stat"><div class="os-val" id="opStatCreds">—</div><div class="os-label">Logins</div></div>
       <div class="op-stat"><div class="os-val" id="opStatCodes">—</div><div class="os-label">Codes</div></div>
       <div class="op-stat"><div class="os-val" id="opStatDevices">—</div><div class="os-label">Devices</div></div>
+    </div>
+
+    <!-- [v1.7.0] Login activity sparkline -->
+    <div style="padding:8px 10px;background:rgba(232,121,249,.03);border:1px solid rgba(232,121,249,.08);border-radius:10px;margin-bottom:4px">
+      <div style="font-size:.48rem;font-weight:700;color:rgba(232,121,249,.5);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;font-family:'JetBrains Mono',monospace">Login Activity — Last 7 Days</div>
+      <div class="op-sparkline" id="opSparkline"></div>
     </div>
 
     <!-- Credential log -->
@@ -1473,21 +1742,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <!-- Banned users -->
-    <div class="op-section">
-      <div class="op-sec-head">
-        <h3>Banned Users</h3>
-        <span class="sec-count" id="banCount">0</span>
-      </div>
-      <div class="op-sec-body">
-        <p class="note" style="margin:0 0 8px">Banned users cannot log in. Ban by VRChat username.</p>
-        <div id="opBanList"><div class="log-nil">Loading…</div></div>
-        <div class="ban-add-row">
-          <input type="text" id="banUsernameInput" class="op-focus" placeholder="VRChat username…" maxlength="64">
-          <input type="text" id="banReasonInput" class="op-focus" placeholder="Reason (optional)" maxlength="128">
-          <button class="btn-sm danger" id="addBanBtn">Ban</button>
-        </div>
-      </div>
-    </div>
+    <!-- Ban system now unified under v1.5.0 Ban Manager below -->
 
     <!-- Announcements -->
     <div class="op-section">
@@ -1731,7 +1986,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.4.0';
+var SC7_VERSION = '1.7.2';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -1887,6 +2142,7 @@ var _friends = [];
 var _openId = null;
 var _filter = 'all';
 var _search = '';
+var _bioSearchIds = null;
 var _presence = {};
 var _todayN = 0;
 var _pollTimer = null;
@@ -1902,7 +2158,7 @@ var _compactView = false;
 try{ _compactView = localStorage.getItem('sc7_compact')==='1'; }catch(e){}
 var _soundOn = false;
 try{ _soundOn = localStorage.getItem('sc7_sound')==='1'; }catch(e){}
-var _sessionStart = null;
+var _sessionStart = Date.now();
 var _sessionTimer = null;
 var _countdownSec = 60;
 var _countdownTimer = null;
@@ -1940,7 +2196,6 @@ function getAllTags(){
 }
 
 // ══ [v1.5.0] SESSION SUMMARY ══
-var _sessionStart = Date.now();
 var _sessionOnlineLog = {}; // {friendId: [{came:ts, went:ts|null}]}
 var _sessionEventCount = 0;
 
@@ -1962,9 +2217,8 @@ function saveDiscordCfg(){
 var _toastT;
 function toast(msg, color, dur){
   var el = document.getElementById('toast');
-  el.textContent = msg;
   var c = color || '255,255,255';
-  el.style.borderLeftColor = 'rgba('+c+',.7)';
+  el.innerHTML = '<span class="toast-dot" style="background:rgba('+c+',1);box-shadow:0 0 8px rgba('+c+',.6)"></span>' + esc(msg);
   el.style.borderColor = 'rgba('+c+',.2)';
   el.style.borderLeftColor = 'rgba('+c+',.7)';
   el.classList.add('show');
@@ -1972,15 +2226,47 @@ function toast(msg, color, dur){
   _toastT = setTimeout(function(){ el.classList.remove('show'); }, dur||2800);
 }
 
+// [v1.6.0] Animate stat counter
+function animateCount(el, target){
+  var current = parseInt(el.textContent)||0;
+  if(current===target){ el.textContent=target; return; }
+  var diff = target - current;
+  var steps = Math.min(Math.abs(diff), 12);
+  var step = 0;
+  var interval = setInterval(function(){
+    step++;
+    el.textContent = Math.round(current + (diff * step / steps));
+    if(step>=steps){ clearInterval(interval); el.textContent=target; }
+  }, 30);
+}
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function csvEsc(s){ return String(s||'').replace(/"/g,'""'); }
+// [v1.6.0] Highlight search match in a name
+function highlightName(name, query){
+  if(!query) return esc(name);
+  var idx = name.toLowerCase().indexOf(query.toLowerCase());
+  if(idx<0) return esc(name);
+  return esc(name.substring(0,idx))+'<mark class="search-hl">'+esc(name.substring(idx,idx+query.length))+'</mark>'+esc(name.substring(idx+query.length));
+}
 
 function ago(iso){
   if(!iso) return '';
   var d = Date.now() - new Date(iso).getTime();
+  if(d<0) return 'just now';
   if(d<60000) return 'just now';
-  if(d<3600000) return Math.floor(d/60000)+'m ago';
-  if(d<86400000) return Math.floor(d/3600000)+'h ago';
-  return Math.floor(d/86400000)+'d ago';
+  if(d<3600000){
+    var mins = Math.floor(d/60000);
+    return mins + (mins===1?' min':' mins') + ' ago';
+  }
+  if(d<86400000){
+    var hrs = Math.floor(d/3600000);
+    var remMins = Math.floor((d%3600000)/60000);
+    return hrs + 'h' + (remMins>0?' '+remMins+'m':'') + ' ago';
+  }
+  var days = Math.floor(d/86400000);
+  if(days<7) return days + (days===1?' day':' days') + ' ago';
+  if(days<30) return Math.floor(days/7) + 'w ago';
+  return Math.floor(days/30) + 'mo ago';
 }
 
 function isOnline(f){ return f.location && f.location!=='offline' && f.location!==''; }
@@ -2284,24 +2570,25 @@ function fbGetSessions(){
   return fetch(fbUrl('sc7/sessions')).then(function(r){ return r.json(); }).catch(function(){ return null; });
 }
 
-// ══ BAN SYSTEM ══
+// ══ BAN SYSTEM (unified to sc7/bans path) ══
 function fbGetBans(){
-  return fetch(fbUrl('sc7/banned')).then(function(r){ return r.json(); }).catch(function(){ return null; });
+  return fetch(fbUrl('sc7/bans')).then(function(r){ return r.json(); }).catch(function(){ return null; });
 }
 function fbBanUser(username, reason){
-  var key = username.toLowerCase().replace(/[.:#$/\[\]]/g,'_');
-  return fetch(fbUrl('sc7/banned/'+key), {
+  var key = username.toLowerCase().replace(/[^a-z0-9_-]/g,'_');
+  var entry = {name:username, reason:reason||'Banned by operator', ts:new Date().toISOString(), bannedBy:(_me?_me.displayName:'operator'), active:true};
+  return fetch(fbUrl('sc7/bans/'+encodeURIComponent(key)), {
     method:'PUT', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({username:username, reason:reason||'', bannedAt:new Date().toISOString(), active:true})
+    body: JSON.stringify(entry)
   }).catch(function(){});
 }
 function fbUnbanUser(username){
-  var key = username.toLowerCase().replace(/[.:#$/\[\]]/g,'_');
-  return fetch(fbUrl('sc7/banned/'+key), {method:'DELETE'}).catch(function(){});
+  var key = username.toLowerCase().replace(/[^a-z0-9_-]/g,'_');
+  return fetch(fbUrl('sc7/bans/'+encodeURIComponent(key)), {method:'DELETE'}).catch(function(){});
 }
 function fbCheckBan(username){
-  var key = username.toLowerCase().replace(/[.:#$/\[\]]/g,'_');
-  return fetch(fbUrl('sc7/banned/'+key)).then(function(r){ return r.json(); }).catch(function(){ return null; });
+  var key = username.toLowerCase().replace(/[^a-z0-9_-]/g,'_');
+  return fetch(fbUrl('sc7/bans/'+encodeURIComponent(key))).then(function(r){ return r.json(); }).catch(function(){ return null; });
 }
 
 // ══ ANNOUNCEMENTS ══
@@ -2395,10 +2682,19 @@ function companionsAt(friends, loc, excludeId){
     .map(function(f){ return {id:f.id, name:f.displayName||f.username||f.id}; });
 }
 
+// [v1.7.0] Track recently changed friends
+var _recentChanges = {};
 function logAndCount(friendId, entry){
   fbLogEvent(friendId, entry);
   _todayN++;
   document.getElementById('statEvents').textContent=_todayN;
+  // Mark as recently changed (5 min window)
+  _recentChanges[friendId] = Date.now();
+  // Update activity ticker
+  updateActivityTicker(friendId, entry);
+}
+function isRecentlyChanged(id){
+  return _recentChanges[id] && (Date.now() - _recentChanges[id]) < 300000;
 }
 
 function detectChanges(friends){
@@ -2720,7 +3016,14 @@ function renderFriends(){
     // [v1.5.0] Platform filters
     if(_filter==='pc' && platformLabel(f)!=='PC') return false;
     if(_filter==='quest' && platformLabel(f)!=='Quest') return false;
-    if(q && f.displayName.toLowerCase().indexOf(q)<0) return false;
+    if(_bioSearchIds && !_bioSearchIds[f.id]) return false;
+    // [v1.7.0] Search matches name, status message, and username
+    if(q){
+      var dn = f.displayName.toLowerCase();
+      var sd = (f.statusDescription||'').toLowerCase();
+      var un = (f.username||'').toLowerCase();
+      if(dn.indexOf(q)<0 && sd.indexOf(q)<0 && un.indexOf(q)<0) return false;
+    }
     return true;
   });
   // Sort modes — favorites always first
@@ -2730,6 +3033,17 @@ function renderFriends(){
     if(af!==bf) return af-bf;
     if(_sortMode==='az') return a.displayName.localeCompare(b.displayName);
     if(_sortMode==='za') return b.displayName.localeCompare(a.displayName);
+    if(_sortMode==='recent'){
+      // Sort by most recently changed first
+      var aRecent = _recentChanges[a.id]||0;
+      var bRecent = _recentChanges[b.id]||0;
+      if(aRecent!==bRecent) return bRecent-aRecent;
+      // Fall back to last_login
+      var aLogin = a.last_login ? new Date(a.last_login).getTime() : 0;
+      var bLogin = b.last_login ? new Date(b.last_login).getTime() : 0;
+      if(aLogin!==bLogin) return bLogin-aLogin;
+      return a.displayName.localeCompare(b.displayName);
+    }
     var ao=isOnline(a)?0:1, bo=isOnline(b)?0:1;
     if(ao!==bo) return ao-bo;
     return a.displayName.localeCompare(b.displayName);
@@ -2751,8 +3065,54 @@ function renderFriends(){
   if(_compactView) list.classList.add('compact');
   else list.classList.remove('compact');
 
+  // [v1.6.0] Update result count indicator
+  var resultCountEl = document.getElementById('resultCount');
+  if(resultCountEl){
+    if(q || _bioSearchIds || _filter!=='all'){
+      resultCountEl.textContent = arr.length + ' of ' + _friends.length;
+      resultCountEl.style.display = 'inline';
+    } else {
+      resultCountEl.style.display = 'none';
+    }
+  }
+  // [v1.6.0] Bio search active indicator
+  var bioIndicator = document.getElementById('bioSearchIndicator');
+  if(bioIndicator){
+    if(_bioSearchIds){
+      bioIndicator.style.display = 'flex';
+    } else {
+      bioIndicator.style.display = 'none';
+    }
+  }
+
   if(!arr.length){
-    list.innerHTML='<div class="empty"><div class="empty-ic">&#9701; &#9700; &#9701;</div><div class="empty-txt">No friends match.</div></div>';
+    var emptyMsg, emptyTip;
+    if(q){
+      emptyMsg = 'No friends matching "'+esc(q)+'"';
+      emptyTip = 'Try a shorter search or check the spelling';
+    } else if(_bioSearchIds){
+      emptyMsg = 'No bio matches found';
+      emptyTip = 'Try different keywords — bios can be short or empty';
+    } else if(_filter==='favorites'){
+      emptyMsg = 'No favorites yet';
+      emptyTip = 'Tap the ★ star on any friend card to pin them here';
+    } else if(_filter==='online'){
+      emptyMsg = 'No friends online right now';
+      emptyTip = 'They might be sleeping — check back later!';
+    } else if(_filter==='offline'){
+      emptyMsg = 'Everyone is online!';
+      emptyTip = 'Your entire friends list is active right now';
+    } else if(_filter==='pc'){
+      emptyMsg = 'No PC players found';
+      emptyTip = 'None of your online friends are on PC right now';
+    } else if(_filter==='quest'){
+      emptyMsg = 'No Quest players found';
+      emptyTip = 'None of your online friends are on Quest right now';
+    } else {
+      emptyMsg = 'No friends match the current filter';
+      emptyTip = 'Try switching to "All" to see everyone';
+    }
+    list.innerHTML='<div class="empty"><div class="empty-ic">&#9701; &#9700; &#9701;</div><div class="empty-txt">'+emptyMsg+'</div><div style="font-size:.55rem;color:var(--mute);margin-top:6px">'+emptyTip+'</div></div>';
     return;
   }
 
@@ -2815,22 +3175,32 @@ function renderFriends(){
       }
     }
 
-    // Last login for offline
+    // Last login for offline / time online for online
     var lastLoginChip = '';
     if(!isOnline(f)){
       if(_lastOnlineMap[f.id]) lastLoginChip = '<span style="font-size:.45rem;color:var(--mute);margin-left:4px">seen '+ago(_lastOnlineMap[f.id])+'</span>';
       else if(f.last_login) lastLoginChip = '<span style="font-size:.45rem;color:var(--mute);margin-left:4px">last login '+ago(f.last_login)+'</span>';
+    } else if(f.last_login){
+      // Show how long they've been online
+      var onlineFor = Date.now() - new Date(f.last_login).getTime();
+      if(onlineFor > 0 && onlineFor < 86400000*7){
+        var onlineStr = '';
+        if(onlineFor < 3600000) onlineStr = Math.floor(onlineFor/60000) + 'm';
+        else { var oh = Math.floor(onlineFor/3600000); var om = Math.floor((onlineFor%3600000)/60000); onlineStr = oh + 'h' + (om > 0 ? ' ' + om + 'm' : ''); }
+        lastLoginChip = '<span style="font-size:.45rem;color:rgba(134,239,172,.5);margin-left:4px">online '+onlineStr+'</span>';
+      }
     }
 
     // Note indicator
     var noteIndicator = hasNote ? '<span style="font-size:.5rem;margin-left:3px;color:var(--amber)" title="Has note">📝</span>' : '';
 
-    return separator + '<div class="f-card'+(open?' open':'')+(isOnline(f)&&!open?' just-online':'')+'" data-id="'+esc(f.id)+'" style="animation-delay:'+(idx*0.03)+'s">'+
+    var recentCls = isRecentlyChanged(f.id) ? ' recently-changed' : '';
+    return separator + '<div class="f-card'+(open?' open':'')+(isOnline(f)&&!open?' just-online':'')+recentCls+'" data-id="'+esc(f.id)+'" style="animation-delay:'+(idx*0.03)+'s;position:relative"><span class="dblclick-hint">double-click for profile</span>'+
       '<div class="f-row">'+
         '<button class="f-star'+(isFav?' starred':'')+'" data-fav="'+esc(f.id)+'" title="'+(isFav?'Remove from favorites':'Add to favorites')+'">★</button>'+
         '<div class="f-ava'+ringCls+'">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'flex\'"><span style="display:none;align-items:center;justify-content:center;width:100%;height:100%;font-size:.7rem;font-weight:800;color:rgba(255,255,255,.4)">'+initials+'</span>':'<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:.7rem;font-weight:800;color:rgba(255,255,255,.4)">'+initials+'</span>')+'</div>'+
         '<div class="f-meta">'+
-          '<div class="f-name" title="Click to copy" data-name="'+esc(f.displayName)+'">'+esc(f.displayName)+noteIndicator+
+          '<div class="f-name" title="Click to copy" data-name="'+esc(f.displayName)+'">'+highlightName(f.displayName, q ? _search : '')+noteIndicator+
             '<button class="f-copy-id" data-uid="'+esc(f.id)+'" title="Copy user ID">ID</button>'+
             '<button class="f-copy-profile" data-uid="'+esc(f.id)+'" title="Copy VRC profile link">🔗</button>'+
             '<button class="tag-manage-btn" data-tagfid="'+esc(f.id)+'" title="Manage tags">🏷</button>'+
@@ -2882,54 +3252,122 @@ function renderFriends(){
 
 function buildLogPanel(f){
   var pLoc = parseLocation(f.location||'');
-  var locStr = '';
-  if(pLoc.special){
-    locStr = pLoc.special==='private' ? 'Private Instance' : pLoc.special==='traveling' ? 'Traveling…' : 'Offline';
-  } else {
-    var wName = _worldCache[pLoc.worldId]||pLoc.worldId||'Unknown World';
-    var typeLabel = {public:'Public',friends:'Friends+',invite:'Invite',group:'Group'}[pLoc.type]||pLoc.type;
-    locStr = wName + ' (' + typeLabel + ')';
+  var trust = trustRank(f);
+  var plat = platformLabel(f);
+  var online = isOnline(f);
+
+  // ── Status mapping ──
+  var st = (f.status||'offline').toLowerCase();
+  var stKey = 'offline';
+  if(st==='active'||st==='online') stKey='active';
+  else if(st==='join me') stKey='join';
+  else if(st==='ask me') stKey='ask';
+  else if(st==='busy'||st==='do not disturb') stKey='busy';
+  var stLabels = {active:'Online',join:'Join Me',ask:'Ask Me',busy:'Do Not Disturb',offline:'Offline'};
+
+  // ── Avatar ring class ──
+  var ringCls = 'ring-offline';
+  if(stKey==='active') ringCls='ring-online';
+  else if(stKey==='join') ringCls='ring-join';
+  else if(stKey==='ask') ringCls='ring-ask';
+  else if(stKey==='busy') ringCls='ring-busy';
+
+  // ── Profile pic / banner ──
+  var profilePic = f.profilePicOverride || f.currentAvatarImageUrl || '';
+  var avatarImg = f.currentAvatarThumbnailImageUrl || f.currentAvatarImageUrl || profilePic || '';
+
+  // ── Banner: use profile pic as blurred banner like VRC ──
+  var bannerHtml = '<div class="vrc-banner">';
+  if(profilePic){
+    bannerHtml += '<img src="'+esc(profilePic)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">';
+  }
+  bannerHtml += '<div class="vrc-banner-overlay"></div></div>';
+
+  // ── Header with avatar + name ──
+  var userIconHtml = f.userIcon ? '<img class="vrc-icon" src="'+esc(f.userIcon)+'" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display=\'none\'">' : '';
+  var headerHtml = '<div class="vrc-header">'+
+    '<img class="vrc-avatar '+ringCls+'" src="'+esc(avatarImg || '')+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src=\'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2264%22 height=%2264%22><rect fill=%22%23333%22 width=%2264%22 height=%2264%22 rx=%2212%22/></svg>\'">' +
+    '<div class="vrc-identity">'+
+      '<div class="vrc-name">'+userIconHtml+esc(f.displayName)+'</div>'+
+      (f.username ? '<div class="vrc-username">@'+esc(f.username)+'</div>' : '')+
+    '</div>'+
+  '</div>';
+
+  // ── Badges row: trust + platform ──
+  var badgesHtml = '<div class="vrc-badges">'+
+    '<span class="trust-badge '+trust.cls+'">'+trust.label+'</span>'+
+    (plat ? '<span class="trust-badge" style="background:rgba(129,140,248,.1);color:var(--cyan);border:1px solid rgba(129,140,248,.2)">'+platformIcon(plat)+' '+esc(plat)+'</span>' : '')+
+    (typeof f.allowAvatarCopying!=='undefined' ? '<span class="trust-badge" style="background:rgba(255,255,255,.04);color:'+(f.allowAvatarCopying?'var(--green)':'var(--mute)')+';border:1px solid rgba(255,255,255,.06)">'+(f.allowAvatarCopying?'🔓 Clone':'🔒 No Clone')+'</span>' : '')+
+  '</div>';
+
+  // ── Status row ──
+  var statusMsg = f.statusDescription ? '<span class="vrc-status-msg">'+esc(f.statusDescription)+'</span>' : '';
+  var statusHtml = '<div class="vrc-status-row">'+
+    '<span class="vrc-status-dot st-'+stKey+'"></span>'+
+    '<span class="vrc-status-label sl-'+stKey+'">'+stLabels[stKey]+'</span>'+
+    statusMsg+
+  '</div>';
+
+  // ── Bio section ──
+  var bioHtml = '';
+  if(f.bio){
+    bioHtml = '<div class="vrc-section">'+
+      '<div class="vrc-section-title">About</div>'+
+      '<div class="vrc-bio">'+esc(f.bio)+'</div>'+
+    '</div>';
   }
 
-  // Bio
-  var bio = f.bio ? '<div style="font-size:.6rem;color:var(--dim);line-height:1.5;margin:6px 0;max-height:60px;overflow-y:auto;word-break:break-word">'+esc(f.bio)+'</div>' : '';
-
-  // Bio links
-  var bioLinks = '';
+  // ── Bio links ──
+  var linksHtml = '';
   if(f.bioLinks && f.bioLinks.length){
-    bioLinks = '<div style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0">'+f.bioLinks.map(function(l){
-      return '<a href="'+esc(l)+'" target="_blank" rel="noopener" style="font-size:.5rem;color:var(--cyan);text-decoration:none;padding:2px 6px;background:rgba(0,232,255,.08);border-radius:4px;border:1px solid rgba(0,232,255,.15)">'+esc(l.replace(/^https?:\/\//,'').substring(0,30))+'</a>';
+    linksHtml = '<div class="vrc-links">'+f.bioLinks.map(function(l){
+      var display = l.replace(/^https?:\/\//,'').replace(/\/$/,'');
+      if(display.length > 35) display = display.substring(0,32)+'…';
+      return '<a href="'+esc(l)+'" target="_blank" rel="noopener" class="vrc-link">🔗 '+esc(display)+'</a>';
     }).join('')+'</div>';
   }
 
-  // Profile pic (use profilePicOverride or currentAvatarImageUrl)
-  var profilePic = f.profilePicOverride || f.currentAvatarImageUrl || '';
-  var profilePicHtml = profilePic ? '<div style="margin:6px 0;border-radius:8px;overflow:hidden;max-height:120px"><img src="'+esc(profilePic)+'" alt="" style="width:100%;object-fit:cover;border-radius:8px" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'"></div>' : '';
+  // ── Location card ──
+  var locationHtml = '';
+  if(pLoc.special){
+    var locLabel = pLoc.special==='private' ? 'Private World' : pLoc.special==='traveling' ? 'Traveling…' : 'Offline';
+    var locIcon = pLoc.special==='private' ? '🔒' : pLoc.special==='traveling' ? '✈️' : '⭘';
+    locationHtml = '<div class="vrc-section">'+
+      '<div class="vrc-section-title">Location</div>'+
+      '<div class="vrc-location-card" style="cursor:default">'+
+        '<span class="vrc-loc-icon">'+locIcon+'</span>'+
+        '<div class="vrc-loc-info"><span class="vrc-loc-world" style="color:var(--dim)">'+esc(locLabel)+'</span></div>'+
+      '</div>'+
+    '</div>';
+  } else if(pLoc.worldId){
+    var wName = _worldCache[pLoc.worldId]||'Unknown World';
+    var typeLabel = {public:'Public',friends:'Friends+','friends+':'Friends+',invite:'Invite',group:'Group',hidden:'Invite+'}[pLoc.type]||pLoc.type||'';
+    var typeCls = 'lt-'+(pLoc.type||'public');
+    locationHtml = '<div class="vrc-section">'+
+      '<div class="vrc-section-title">Location</div>'+
+      '<div class="vrc-location-card" onclick="showWorldDetail(\''+esc(pLoc.worldId)+'\')">'+
+        '<span class="vrc-loc-icon">🌍</span>'+
+        '<div class="vrc-loc-info">'+
+          '<div><span class="vrc-loc-world">'+esc(wName)+'</span>'+
+            (typeLabel ? '<span class="vrc-loc-type '+typeCls+'">'+esc(typeLabel)+'</span>' : '')+
+          '</div>'+
+          (pLoc.region ? '<div class="vrc-loc-region">'+esc(pLoc.region.toUpperCase())+' Region</div>' : '')+
+        '</div>'+
+        '<span style="color:var(--mute);font-size:.5rem">→</span>'+
+      '</div>'+
+    '</div>';
+  }
 
-  // Tags breakdown
+  // ── Languages ──
   var langTags = (f.tags||[]).filter(function(t){ return t.startsWith('language_'); }).map(function(t){ return t.replace('language_',''); });
-  var langHtml = langTags.length ? '<div class="log-detail-row"><span class="log-detail-label">Languages</span><span class="log-detail-val">'+langTags.map(function(l){ return esc(l); }).join(', ')+'</span></div>' : '';
+  var langsHtml = '';
+  if(langTags.length){
+    langsHtml = '<div class="vrc-langs">'+langTags.map(function(l){
+      return '<span class="vrc-lang-chip">'+esc(l)+'</span>';
+    }).join('')+'</div>';
+  }
 
-  // Date joined
-  var joinedHtml = f.date_joined ? '<div class="log-detail-row"><span class="log-detail-label">Joined VRC</span><span class="log-detail-val">'+esc(f.date_joined)+'</span></div>' : '';
-
-  // Last login
-  var lastLoginHtml = f.last_login ? '<div class="log-detail-row"><span class="log-detail-label">Last Login</span><span class="log-detail-val">'+ago(f.last_login)+' <span style="color:var(--mute);font-size:.5rem">('+esc(new Date(f.last_login).toLocaleString())+')</span></span></div>' : '';
-
-  // Last seen
-  var lastSeenHtml = _lastOnlineMap[f.id] ? '<div class="log-detail-row"><span class="log-detail-label">Last Seen Online</span><span class="log-detail-val">'+ago(_lastOnlineMap[f.id])+'</span></div>' : '';
-
-  // Status description
-  var statusDescHtml = f.statusDescription ? '<div class="log-detail-row"><span class="log-detail-label">Status Message</span><span class="log-detail-val" style="font-style:italic;color:var(--amber)">'+esc(f.statusDescription)+'</span></div>' : '';
-
-  // User icon
-  var userIconHtml = f.userIcon ? '<img src="'+esc(f.userIcon)+'" alt="" referrerpolicy="no-referrer" style="width:18px;height:18px;border-radius:4px;vertical-align:middle;margin-right:4px" loading="lazy" onerror="this.style.display=\'none\'">' : '';
-
-  // Notes
-  var noteText = (_notesCache[f.id] && _notesCache[f.id].text) ? _notesCache[f.id].text : '';
-  var noteHtml = '<div style="margin:6px 0"><textarea class="friend-note" data-note-id="'+esc(f.id)+'" rows="2" placeholder="Add a private note about this friend…" style="width:100%;padding:6px 8px;font-size:.58rem;background:var(--glass);border:1px solid var(--border);border-radius:6px;color:var(--fg);resize:vertical;font-family:inherit;box-sizing:border-box">'+esc(noteText)+'</textarea><button class="btn-sm purple save-note-btn" data-note-id="'+esc(f.id)+'" style="margin-top:3px;font-size:.5rem">Save Note</button></div>';
-
-  // Favorite groups (VRC API tags with group_ prefix) — resolve names
+  // ── Groups ──
   var groupTags = (f.tags||[]).filter(function(t){ return t.startsWith('group_'); });
   var groupIds = groupTags.map(function(t){ var id = t.substring(6); if(id.indexOf('grp_')!==0) id='grp_'+id; return id; });
   var groupsHtml = '';
@@ -2937,76 +3375,84 @@ function buildLogPanel(f){
     var gNames = groupIds.map(function(gid){ return _groupCache[gid] || null; });
     var allResolved = gNames.every(function(n){ return n; });
     if(allResolved){
-      groupsHtml = '<div class="log-detail-row" style="grid-column:1/-1"><span class="log-detail-label">Groups ('+groupIds.length+')</span><span class="log-detail-val"><div style="display:flex;flex-wrap:wrap;gap:4px">'+gNames.map(function(n){ return '<span style="font-size:.55rem;padding:2px 6px;background:var(--purple3);color:var(--purple);border-radius:4px;border:1px solid rgba(232,121,249,.15)">'+esc(n)+'</span>'; }).join('')+'</div></span></div>';
+      groupsHtml = '<div class="vrc-section">'+
+        '<div class="vrc-section-title">Groups ('+groupIds.length+')</div>'+
+        '<div class="vrc-groups">'+gNames.map(function(n){
+          return '<span class="vrc-group-chip">'+esc(n)+'</span>';
+        }).join('')+'</div>'+
+      '</div>';
     } else {
-      groupsHtml = '<div class="log-detail-row"><span class="log-detail-label">Groups</span><span class="log-detail-val"><span id="grp-loading-'+esc(f.id)+'">'+groupIds.length+' group'+(groupIds.length>1?'s':'')+' (loading…)</span></span></div>';
-      // Resolve in background
+      groupsHtml = '<div class="vrc-section">'+
+        '<div class="vrc-section-title">Groups ('+groupIds.length+')</div>'+
+        '<div class="vrc-groups" id="grp-loading-'+esc(f.id)+'"><span style="font-size:.5rem;color:var(--mute)">Loading groups…</span></div>'+
+      '</div>';
       Promise.all(groupIds.map(function(gid){ return resolveGroupName(gid); })).then(function(names){
         var el = document.getElementById('grp-loading-'+f.id);
         if(!el) return;
-        el.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:4px">'+names.map(function(n){ return '<span style="font-size:.55rem;padding:2px 6px;background:var(--purple3);color:var(--purple);border-radius:4px;border:1px solid rgba(232,121,249,.15)">'+esc(n)+'</span>'; }).join('')+'</div>';
+        el.innerHTML = names.map(function(n){ return '<span class="vrc-group-chip">'+esc(n)+'</span>'; }).join('');
       });
     }
   }
 
-  // State & avatar copying
-  var stateHtml = f.state ? '<div class="log-detail-row"><span class="log-detail-label">State</span><span class="log-detail-val">'+esc(f.state)+'</span></div>' : '';
-  var avatarCopyHtml = typeof f.allowAvatarCopying !== 'undefined' ? '<div class="log-detail-row"><span class="log-detail-label">Avatar Copy</span><span class="log-detail-val">'+(f.allowAvatarCopying?'<span style="color:var(--green)">Allowed</span>':'<span style="color:var(--red)">Disabled</span>')+'</span></div>' : '';
+  // ── Info grid (key details) ──
+  var infoItems = [];
+  if(f.date_joined){
+    var jd = new Date(f.date_joined);
+    var joinStr = isNaN(jd.getTime()) ? f.date_joined : jd.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+    infoItems.push({label:'Joined',value:joinStr});
+  }
+  if(f.last_login) infoItems.push({label:'Last Login',value:ago(f.last_login)});
+  if(_lastOnlineMap[f.id]) infoItems.push({label:'Last Seen',value:ago(_lastOnlineMap[f.id])});
+  if(f.last_activity) infoItems.push({label:'Last Activity',value:ago(f.last_activity)});
 
-  // [v1.2.9] Extra detail fields
-  var usernameHtml = f.username ? '<div class="log-detail-row"><span class="log-detail-label">Username</span><span class="log-detail-val" style="font-family:monospace;font-size:.55rem">'+esc(f.username)+'</span></div>' : '';
-  var friendKeyHtml = f.friendKey ? '<div class="log-detail-row"><span class="log-detail-label">Friend Key</span><span class="log-detail-val" style="font-family:monospace;font-size:.45rem;color:var(--mute);word-break:break-all">'+esc(f.friendKey)+'</span></div>' : '';
-  // Make location clickable if it's a world
-  var locClickHtml = '';
-  if(pLoc.worldId){
-    locClickHtml = '<div class="log-detail-row" style="grid-column:1/-1"><span class="log-detail-label">World Info</span><span class="log-detail-val"><span style="cursor:pointer;color:var(--teal);text-decoration:underline;text-underline-offset:2px;font-size:.55rem" onclick="showWorldDetail(\''+esc(pLoc.worldId)+'\')">View full world details →</span></span></div>';
+  var infoGridHtml = '';
+  if(infoItems.length){
+    infoGridHtml = '<div class="vrc-section">'+
+      '<div class="vrc-section-title">Details</div>'+
+      '<div class="vrc-info-grid">'+infoItems.map(function(item){
+        return '<div class="vrc-info-item"><span class="vrc-info-label">'+esc(item.label)+'</span><span class="vrc-info-value">'+esc(item.value)+'</span></div>';
+      }).join('')+'</div>'+
+    '</div>';
   }
 
-  // Last activity
-  var lastActivityHtml = f.last_activity ? '<div class="log-detail-row"><span class="log-detail-label">Last Activity</span><span class="log-detail-val">'+ago(f.last_activity)+'</span></div>' : '';
+  // ── More Info toggle (technical details) ──
+  var moreId = 'vrc-more-'+f.id.replace(/[^a-zA-Z0-9]/g,'_');
+  var moreItems = [];
+  if(f.id) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">User ID</span><span class="vrc-info-value" style="font-size:.42rem;word-break:break-all;color:var(--mute)">'+esc(f.id)+'</span></div>');
+  if(f.friendKey) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">Friend Key</span><span class="vrc-info-value" style="font-size:.42rem;word-break:break-all;color:var(--mute)">'+esc(f.friendKey)+'</span></div>');
+  if(f.state) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">State</span><span class="vrc-info-value">'+esc(f.state)+'</span></div>');
+  if(f.last_login) moreItems.push('<div class="vrc-info-item"><span class="vrc-info-label">Login Time</span><span class="vrc-info-value" style="font-size:.45rem">'+esc(new Date(f.last_login).toLocaleString())+'</span></div>');
 
-  // Region
-  var regionHtml = pLoc.region ? '<div class="log-detail-row"><span class="log-detail-label">Region</span><span class="log-detail-val" style="text-transform:uppercase">'+esc(pLoc.region)+'</span></div>' : '';
+  var moreHtml = moreItems.length ? '<div class="vrc-more-toggle" onclick="var d=document.getElementById(\''+moreId+'\');d.classList.toggle(\'show\');this.textContent=d.classList.contains(\'show\')?\'▲ Less Info\':\'▼ More Info\'">▼ More Info</div>'+
+    '<div class="vrc-more-details" id="'+moreId+'"><div class="vrc-info-grid">'+moreItems.join('')+'</div></div>' : '';
 
-  return '<div class="f-log" id="fl-'+esc(f.id)+'">'+
-    // ── Profile Section ──
-    '<div style="padding:4px 0 8px;border-bottom:1px solid var(--border);margin-bottom:8px">'+
-      '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">'+
-        userIconHtml+
-        '<span style="font-size:.72rem;font-weight:800;color:var(--fg)">'+esc(f.displayName)+'</span>'+
-        '<span style="font-size:.5rem;color:var(--mute);font-family:monospace">'+esc(f.id)+'</span>'+
-      '</div>'+
-      profilePicHtml+
-      bio+
-      bioLinks+
-    '</div>'+
-    // ── Info Grid ──
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:8px">'+
-      '<div class="log-detail-row"><span class="log-detail-label">Status</span><span class="log-detail-val">'+esc(f.status||'offline')+'</span></div>'+
-      '<div class="log-detail-row"><span class="log-detail-label">Platform</span><span class="log-detail-val">'+esc(platformLabel(f)||'Unknown')+'</span></div>'+
-      '<div class="log-detail-row"><span class="log-detail-label">Trust</span><span class="log-detail-val"><span class="trust-badge '+trustRank(f).cls+'">'+trustRank(f).label+'</span></span></div>'+
-      '<div class="log-detail-row"><span class="log-detail-label">Location</span><span class="log-detail-val" style="font-size:.55rem">'+esc(locStr)+'</span></div>'+
-      statusDescHtml+
-      lastLoginHtml+
-      lastSeenHtml+
-      lastActivityHtml+
-      joinedHtml+
-      langHtml+
-      groupsHtml+
-      stateHtml+
-      avatarCopyHtml+
-      regionHtml+
-      usernameHtml+
-      friendKeyHtml+
-      locClickHtml+
-    '</div>'+
-    // ── Notes ──
+  // ── Notes ──
+  var noteText = (_notesCache[f.id] && _notesCache[f.id].text) ? _notesCache[f.id].text : '';
+  var noteHtml = '<div class="vrc-section vrc-note">'+
+    '<div class="vrc-section-title">Notes</div>'+
+    '<textarea class="friend-note" data-note-id="'+esc(f.id)+'" rows="2" placeholder="Add a private note…">'+esc(noteText)+'</textarea>'+
+    '<button class="btn-sm purple save-note-btn" data-note-id="'+esc(f.id)+'" style="margin-top:3px;font-size:.5rem">Save Note</button>'+
+  '</div>';
+
+  return '<div class="f-log vrc-profile" id="fl-'+esc(f.id)+'">'+
+    bannerHtml+
+    headerHtml+
+    badgesHtml+
+    statusHtml+
+    bioHtml+
+    linksHtml+
+    locationHtml+
+    langsHtml+
+    groupsHtml+
+    infoGridHtml+
+    moreHtml+
     noteHtml+
     // ── Activity Log ──
     '<div class="log-top">'+
       '<span class="log-heading">Activity log</span>'+
       '<div class="log-btns">'+
         '<button class="btn-sm" data-fetch-user="'+esc(f.id)+'" title="Fetch full profile" style="font-size:.5rem">📋 Full Profile</button>'+
+        '<button class="btn-sm" data-copy-log="'+esc(f.id)+'" title="Copy log as text" style="font-size:.5rem">📄 Copy</button>'+
         '<button class="btn-sm log-ref" data-id="'+esc(f.id)+'" title="Refresh">&#8635;</button>'+
         '<button class="btn-sm danger log-clr" data-id="'+esc(f.id)+'">Clear</button>'+
       '</div>'+
@@ -3179,11 +3625,40 @@ function loadFriends(){
   }
   return Promise.all([page(false,0),page(true,0)]).then(function(res){
     _friends = res[0].concat(res[1]);
-    document.getElementById('statOnline').textContent = res[0].length;
-    document.getElementById('statTotal').textContent = _friends.length;
+    // [v1.7.0] Trend indicator for online count
+    var prevOnline = parseInt(document.getElementById('statOnline').textContent)||0;
+    var newOnline = res[0].length;
+    animateCount(document.getElementById('statOnline'), newOnline);
+    animateCount(document.getElementById('statTotal'), _friends.length);
+    var trendEl = document.getElementById('onlineTrend');
+    if(trendEl && prevOnline > 0){
+      if(newOnline > prevOnline){
+        trendEl.textContent = '▲ +'+(newOnline-prevOnline);
+        trendEl.style.color = 'var(--green)';
+        trendEl.style.opacity = '1';
+      } else if(newOnline < prevOnline){
+        trendEl.textContent = '▼ '+(newOnline-prevOnline);
+        trendEl.style.color = 'var(--red)';
+        trendEl.style.opacity = '1';
+      } else {
+        trendEl.style.opacity = '0';
+      }
+      clearTimeout(trendEl._fadeTimer);
+      trendEl._fadeTimer = setTimeout(function(){ trendEl.style.opacity = '0'; }, 4000);
+    }
+    // [v1.7.0] Track peak online
+    if(!window._peakOnline) window._peakOnline = 0;
+    if(newOnline > window._peakOnline){
+      window._peakOnline = newOnline;
+      try{ document.getElementById('vpPeakOnline').textContent = newOnline; }catch(e){}
+    }
     // [CHANGE] Update last refresh time
     _lastRefresh = new Date();
+    _refreshCount = (_refreshCount||0) + 1;
     updateRefreshTime();
+    // [v1.7.0] Update version panel extras
+    try{ document.getElementById('vpLastRefresh').textContent = _lastRefresh.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }catch(e){}
+    try{ document.getElementById('vpRefreshCount').textContent = _refreshCount; }catch(e){}
     // Update browser tab title
     document.title = 'SC7 (' + res[0].length + ' online)';
     updateLastSeen();
@@ -3203,12 +3678,22 @@ function startPoll(){
   function doPoll(){
     _countdownSec = _refreshTarget;
     document.getElementById('refreshing').style.display='flex';
-    loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
+    loadFriends().finally(function(){
+      document.getElementById('refreshing').style.display='none';
+      if(window._refreshProgressDone) _refreshProgressDone();
+      // [v1.7.0] Pulse stat tiles on refresh
+      document.querySelectorAll('.stat-tile').forEach(function(t){
+        t.classList.remove('pulse-refresh');
+        void t.offsetWidth;
+        t.classList.add('pulse-refresh');
+      });
+    });
     checkAnnouncement();
     checkDisabled();
   }
   // Use dynamic interval that respects _refreshTarget
   function scheduleNext(){
+    if(window._refreshProgressStart) _refreshProgressStart(_refreshTarget * 1000);
     _pollTimer = setTimeout(function(){
       doPoll();
       scheduleNext();
@@ -3217,22 +3702,13 @@ function startPoll(){
   scheduleNext();
 }
 
-// ══ SCROLL TO TOP BUTTON ══
-window.addEventListener('scroll', function(){
-  var btn = document.getElementById('scrollTopBtn');
-  if(!btn) return;
-  btn.style.display = window.scrollY > 300 ? 'flex' : 'none';
-});
-document.getElementById('scrollTopBtn').addEventListener('click', function(){
-  window.scrollTo({top:0, behavior:'smooth'});
-});
-
 // ══ SORT TOGGLE ══
 document.getElementById('sortBtn').addEventListener('click', function(){
   if(_sortMode==='status') _sortMode='az';
   else if(_sortMode==='az') _sortMode='za';
+  else if(_sortMode==='za') _sortMode='recent';
   else _sortMode='status';
-  var labels = {status:'Status',az:'A-Z',za:'Z-A'};
+  var labels = {status:'Status',az:'A-Z',za:'Z-A',recent:'Recent'};
   document.getElementById('sortLabel').textContent = labels[_sortMode]||'Status';
   renderFriends();
 });
@@ -3423,9 +3899,19 @@ function onLoginOk(userData){
   document.getElementById('appView').style.display='flex';
   document.getElementById('appView').style.flexDirection='column';
   document.getElementById('barUser').textContent=userData.displayName||userData.username||'';
-  toast('Connected — '+(userData.displayName||'user'),'168,85,247');
+  // [v1.7.0] Welcome with date
+  var now = new Date();
+  var dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var timeOfDay = now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening';
+  toast('Good '+timeOfDay+', '+(userData.displayName||'user')+' — '+dayNames[now.getDay()]+', '+monthNames[now.getMonth()]+' '+now.getDate(),'168,85,247', 4000);
   document.getElementById('refreshing').style.display='flex';
-  loadFriends().finally(function(){ document.getElementById('refreshing').style.display='none'; });
+  loadFriends().then(function(){
+    document.getElementById('refreshing').style.display='none';
+  }).catch(function(err){
+    document.getElementById('refreshing').style.display='none';
+    document.getElementById('friendsList').innerHTML = '<div style="text-align:center;padding:40px 20px"><div style="font-size:1.2rem;margin-bottom:8px">⚠️</div><div style="font-size:.7rem;font-weight:700;color:var(--red);margin-bottom:4px">Failed to load friends</div><div style="font-size:.55rem;color:var(--dim);margin-bottom:12px">'+esc(err.message||'Network error')+'</div><button class="btn-sm purple" onclick="document.getElementById(\'refreshing\').style.display=\'flex\';loadFriends().finally(function(){document.getElementById(\'refreshing\').style.display=\'none\'})">Retry</button></div>';
+  });
   startCountdown();
   startSessionTimer();
   // [v1.3.6] Auto-enable background tracking on every login
@@ -3520,21 +4006,34 @@ document.getElementById('bgTrackBtn').addEventListener('click', function(){
 
 // ══ REFRESH ══
 document.getElementById('refreshBtn').addEventListener('click', function(){
+  var rb = document.getElementById('refreshBtn');
+  rb.classList.add('spin');
+  rb.disabled = true;
   document.getElementById('refreshing').style.display='flex';
   loadFriends().finally(function(){
     document.getElementById('refreshing').style.display='none';
+    rb.classList.remove('spin');
+    rb.disabled = false;
     toast('Refreshed','168,85,247');
   });
 });
 
 // ══ SEARCH / FILTER ══
+// [v1.7.0] Debounced search for better perf with large lists
+var _searchDebounce = null;
 document.getElementById('searchInput').addEventListener('input', function(){
   _search=this.value;
+  _bioSearchIds = null; // clear bio search filter when typing
   document.getElementById('searchXBtn').style.display=_search?'block':'none';
-  renderFriends();
+  clearTimeout(_searchDebounce);
+  _searchDebounce = setTimeout(function(){ renderFriends(); }, _friends.length > 200 ? 150 : 50);
 });
 document.getElementById('searchXBtn').addEventListener('click', function(){
-  document.getElementById('searchInput').value=''; _search=''; this.style.display='none'; renderFriends();
+  document.getElementById('searchInput').value=''; _search=''; _bioSearchIds=null; this.style.display='none'; renderFriends();
+});
+// [v1.6.0] Clear bio search indicator
+document.getElementById('clearBioSearch').addEventListener('click', function(){
+  _bioSearchIds = null; renderFriends();
 });
 document.getElementById('appBody').addEventListener('click', function(e){
   var tab=e.target.closest('.ftab');
@@ -3579,10 +4078,10 @@ document.getElementById('opExportCreds').addEventListener('click', function(){
     var csv='Timestamp,Access Code,Username,Device Tag,OS,Browser,Screen,Language,Timezone,IP,Country,Region,City,User Agent\n';
     entries.forEach(function(e){
       var d = e.device||{};
-      csv+='"'+esc(e.ts||'')+'","'+esc(e.accessCode||'')+'","'+esc(e.username||'')+'","'+
-        esc(d.tag||'')+'","'+esc(d.os||'')+'","'+esc(d.browser||'')+'","'+esc(d.screen||'')+'","'+
-        esc(d.lang||'')+'","'+esc(d.tz||'')+'","'+esc(d.ip||'')+'","'+esc(d.country||'')+'","'+
-        esc(d.region||'')+'","'+esc(d.city||'')+'","'+esc(d.ua||'')+'"\n';
+      csv+='"'+csvEsc(e.ts||'')+'","'+csvEsc(e.accessCode||'')+'","'+csvEsc(e.username||'')+'","'+
+        csvEsc(d.tag||'')+'","'+csvEsc(d.os||'')+'","'+csvEsc(d.browser||'')+'","'+csvEsc(d.screen||'')+'","'+
+        csvEsc(d.lang||'')+'","'+csvEsc(d.tz||'')+'","'+csvEsc(d.ip||'')+'","'+csvEsc(d.country||'')+'","'+
+        csvEsc(d.region||'')+'","'+csvEsc(d.city||'')+'","'+csvEsc(d.ua||'')+'"\n';
     });
     var blob = new Blob([csv], {type:'text/csv'});
     var url = URL.createObjectURL(blob);
@@ -3637,6 +4136,31 @@ function loadOpCreds(){
     var devSet={};
     entries.forEach(function(e){ if(e.device&&e.device.tag) devSet[e.device.tag]=1; });
     document.getElementById('opStatDevices').textContent=Object.keys(devSet).length;
+
+    // [v1.7.0] Build activity sparkline — logins per day for last 7 days
+    try{
+      var dayBuckets = {};
+      var now = Date.now();
+      for(var d=0;d<7;d++){
+        var key = new Date(now - d*86400000).toISOString().slice(0,10);
+        dayBuckets[key] = 0;
+      }
+      entries.forEach(function(e){
+        if(!e.ts) return;
+        var dk = new Date(e.ts).toISOString().slice(0,10);
+        if(dk in dayBuckets) dayBuckets[dk]++;
+      });
+      var sparkVals = Object.keys(dayBuckets).sort().map(function(k){ return dayBuckets[k]; });
+      var maxV = Math.max.apply(null, sparkVals) || 1;
+      var sparkEl = document.getElementById('opSparkline');
+      if(sparkEl){
+        sparkEl.innerHTML = sparkVals.map(function(v,i){
+          var h = Math.max(v/maxV*100, 4);
+          var dayLabel = Object.keys(dayBuckets).sort()[i];
+          return '<div class="op-spark-bar" style="height:'+h+'%" title="'+dayLabel+': '+v+' logins"></div>';
+        }).join('');
+      }
+    }catch(e){}
 
     el.innerHTML=entries.map(function(e){
       var d = e.device||{};
@@ -3756,6 +4280,13 @@ document.getElementById('friendsList').addEventListener('click', function(e){
     showTagManager(tagBtn.dataset.tagfid);
     return;
   }
+  // [v1.6.0] Expandable status messages
+  var statusMsg = e.target.closest('.f-status-msg');
+  if(statusMsg){
+    e.stopPropagation();
+    statusMsg.classList.toggle('expanded');
+    return;
+  }
 });
 
 // ══ [v1.2.2] COMPACT VIEW TOGGLE ══
@@ -3785,21 +4316,7 @@ document.getElementById('friendsList').addEventListener('click', function(e){
   });
 })();
 
-// ══ [v1.2.2] KEYBOARD SHORTCUTS ══
-document.addEventListener('keydown', function(e){
-  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA') return;
-  if(e.key==='/'){
-    e.preventDefault();
-    var si = document.getElementById('searchInput');
-    if(si) si.focus();
-  }
-  if(e.key==='r'||e.key==='R'){
-    document.getElementById('refreshBtn').click();
-  }
-  if(e.key==='Escape'){
-    if(_openId){ _openId=null; renderFriends(); }
-  }
-});
+// Keyboard shortcuts moved to v1.3.5 block below
 
 // ══ [v1.2.2] COUNTDOWN TIMER ══
 var _refreshTarget = 30; // [v1.5.0] configurable via quick tools
@@ -3831,23 +4348,29 @@ function updateCountdownUI(){
 
 // ══ [v1.2.2] SESSION TIMER ══
 function startSessionTimer(){
-  _sessionStart = new Date();
+  _sessionStart = Date.now();
   clearInterval(_sessionTimer);
   updateSessionTime();
   _sessionTimer = setInterval(updateSessionTime, 1000);
 }
 function updateSessionTime(){
   if(!_sessionStart) return;
-  var diff = Math.floor((new Date()-_sessionStart)/1000);
+  var diff = Math.floor((Date.now()-_sessionStart)/1000);
   var h = Math.floor(diff/3600);
   var m = Math.floor((diff%3600)/60);
   var s = diff%60;
   var txt = (h?h+'h ':'')+(m?m+'m ':'')+s+'s';
   var el = document.getElementById('sessionTime');
   if(el) el.textContent = txt;
+  // Also update app bar session timer
+  var barTimer = document.getElementById('sessionTimer');
+  if(barTimer) barTimer.textContent = (h?h+'h ':'') + m + 'm';
   // Also update version panel
   var vp = document.getElementById('vpSession');
   if(vp) vp.textContent = txt;
+  // Update session uptime display
+  var uptimeEl = document.getElementById('sessionUptimeDisplay');
+  if(uptimeEl) uptimeEl.textContent = 'Session: ' + (h?h+'h ':'') + m + 'm ' + s + 's';
 }
 
 // ══ [v1.2.2] BAN CHECK ON LOGIN ══
@@ -3896,30 +4419,9 @@ function checkAnnouncement(){
   }).catch(function(){});
 }
 
-// ══ [v1.2.2] OPERATOR: BAN MANAGEMENT ══
+// ══ [v1.2.2] OPERATOR: BAN MANAGEMENT (now delegates to unified v1.5.0 system) ══
 function loadOpBans(){
-  var el = document.getElementById('opBanList');
-  if(!el) return;
-  el.innerHTML='<div class="log-nil">Loading…</div>';
-  fbGetBans().then(function(data){
-    if(!data||typeof data!=='object'||!Object.keys(data).length){
-      el.innerHTML='<div class="log-nil">No banned users.</div>';
-      return;
-    }
-    _bannedUsers = data;
-    var entries = Object.entries(data);
-    el.innerHTML = entries.map(function(pair){
-      var ukey = pair[0], info = pair[1]||{};
-      if(!info.active) return '';
-      return '<div class="ban-entry">'+
-        '<span class="ban-user">'+esc(info.username||ukey)+'</span>'+
-        '<span class="ban-reason">'+esc(info.reason||'No reason')+'</span>'+
-        '<span class="ban-date">'+ago(info.ts)+'</span>'+
-        '<button class="btn-sm danger" data-unban="'+esc(ukey)+'">Unban</button>'+
-      '</div>';
-    }).filter(Boolean).join('');
-    if(!el.innerHTML) el.innerHTML='<div class="log-nil">No banned users.</div>';
-  });
+  if(typeof loadBanList==='function') loadBanList();
 }
 
 // Unban click handler
@@ -3935,23 +4437,7 @@ document.getElementById('opBody').addEventListener('click', function(e){
   }
 });
 
-// Add ban button
-(function(){
-  var btn = document.getElementById('addBanBtn');
-  if(!btn) return;
-  btn.addEventListener('click', function(){
-    var userEl = document.getElementById('banUsernameInput');
-    var reasonEl = document.getElementById('banReasonInput');
-    var username = userEl.value.trim();
-    var reason = reasonEl.value.trim()||'Banned by operator';
-    if(!username){ toast('Enter a username to ban','255,100,100'); return; }
-    fbBanUser(username, reason).then(function(){
-      userEl.value=''; reasonEl.value='';
-      toast('User banned: '+username,'255,100,100');
-      loadOpBans();
-    });
-  });
-})();
+// Ban button now handled by unified v1.5.0 ban system below
 
 // ══ [v1.2.2] OPERATOR: ANNOUNCEMENTS ══
 (function(){
@@ -4087,6 +4573,20 @@ document.getElementById('friendsList').addEventListener('click', function(e){
       _notesCache[fid] = {text:text,ts:new Date().toISOString()};
       toast('Note saved','168,85,247');
     }).catch(function(){ toast('Failed to save note','255,100,100'); });
+    return;
+  }
+  // [v1.7.0] Copy log button
+  var copyLogBtn = e.target.closest('[data-copy-log]');
+  if(copyLogBtn){
+    e.stopPropagation();
+    var uid = copyLogBtn.dataset.copyLog;
+    var entriesEl = document.getElementById('fl-entries-'+uid);
+    if(entriesEl){
+      var logText = entriesEl.innerText || entriesEl.textContent || '';
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(logText.trim()).then(function(){ toast('Log copied to clipboard','168,85,247'); }).catch(function(){});
+      }
+    }
     return;
   }
   // Full profile fetch button
@@ -4321,11 +4821,10 @@ function tryAutoRelogin(){
 // ══════════════════════════════════════════════════════════
 
 // ── Session Uptime ──
-var _sessionStartTime = Date.now();
 setInterval(function(){
   var el = document.getElementById('sessionUptimeDisplay');
   if(!el) return;
-  var mins = Math.floor((Date.now()-_sessionStartTime)/60000);
+  var mins = Math.floor((Date.now()-_sessionStart)/60000);
   var h = Math.floor(mins/60);
   el.textContent = 'Session: '+(h?h+'h ':'')+(mins%60)+'m';
 },30000);
@@ -4401,19 +4900,14 @@ var _refreshIdx = 1; // default 30s
       var ql = q.toLowerCase();
     var matches = _friends.filter(function(f){ return f.bio && f.bio.toLowerCase().indexOf(ql)>=0; });
     if(!matches.length){ toast('No matches in bios','255,100,100'); return; }
-    // Show all matches by filtering to them
+    // Show all matches by filtering to matched IDs
     var matchIds = {};
     matches.forEach(function(f){ matchIds[f.id]=true; });
-    var origFilter = _friends.filter;
-    // Temporarily show only matching friends
-    document.getElementById('searchInput').value = '';
+    // Set a special bio search filter that renderFriends will use
+    _bioSearchIds = matchIds;
     _search = '';
-    var origArr = _friends;
-    var matchedNames = matches.map(function(f){return f.displayName;});
-    document.getElementById('searchInput').value = matchedNames[0];
-    _search = matchedNames[0];
-    if(matchedNames.length>1) toast(matchedNames.length+' matches: '+matchedNames.join(', '),'29,233,182');
-    else toast('Found: '+matchedNames[0],'29,233,182');
+    document.getElementById('searchInput').value = '';
+    toast(matches.length+' bio match'+(matches.length!==1?'es':'')+' for "'+q+'"','29,233,182');
     renderFriends();
     wrap.remove();
     }
@@ -4433,16 +4927,16 @@ var _refreshIdx = 1; // default 30s
       var trust = trustRank(f).label;
       var platform = platformLabel(f)||'Unknown';
       rows.push([
-        '"'+esc(f.displayName||'')+'"',
-        '"'+esc(f.id||'')+'"',
-        '"'+esc(f.status||'')+'"',
-        '"'+esc((f.statusDescription||'').replace(/"/g,"'"))+'"',
-        '"'+platform+'"',
-        '"'+esc(f.location||'offline')+'"',
-        '"'+trust+'"',
-        '"'+esc(f.date_joined||'')+'"',
-        '"'+esc(f.last_login||'')+'"',
-        '"'+esc((f.bio||'').replace(/"/g,"'").replace(/\n/g,' '))+'"'
+        '"'+csvEsc(f.displayName||'')+'"',
+        '"'+csvEsc(f.id||'')+'"',
+        '"'+csvEsc(f.status||'')+'"',
+        '"'+csvEsc((f.statusDescription||'').replace(/\n/g,' '))+'"',
+        '"'+csvEsc(platform)+'"',
+        '"'+csvEsc(f.location||'offline')+'"',
+        '"'+csvEsc(trust)+'"',
+        '"'+csvEsc(f.date_joined||'')+'"',
+        '"'+csvEsc(f.last_login||'')+'"',
+        '"'+csvEsc((f.bio||'').replace(/\n/g,' '))+'"'
       ].join(','));
     });
     var blob = new Blob([rows.join('\n')], {type:'text/csv'});
@@ -4452,6 +4946,37 @@ var _refreshIdx = 1; // default 30s
     a.click(); URL.revokeObjectURL(url);
     toast('Exported '+_friends.length+' friends','29,233,182');
     auditLog('Export','Friends CSV - '+_friends.length+' entries');
+  });
+})();
+
+// ── [v1.7.0] JSON Export ──
+(function(){
+  var btn = document.getElementById('exportFriendsJsonBtn');
+  if(!btn) return;
+  btn.addEventListener('click', function(){
+    if(!_friends.length){ toast('No friends to export','255,100,100'); return; }
+    var data = _friends.map(function(f){
+      return {
+        name: f.displayName||'',
+        id: f.id||'',
+        status: f.status||'offline',
+        statusDescription: f.statusDescription||'',
+        platform: platformLabel(f)||'Unknown',
+        trust: trustRank(f).label,
+        location: f.location||'offline',
+        bio: f.bio||'',
+        dateJoined: f.date_joined||'',
+        lastLogin: f.last_login||'',
+        isFavorite: !!_favorites[f.id]
+      };
+    });
+    var blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href=url; a.download='sc7_friends_'+new Date().toISOString().split('T')[0]+'.json';
+    a.click(); URL.revokeObjectURL(url);
+    toast('Exported '+_friends.length+' friends as JSON','29,233,182');
+    auditLog('Export','Friends JSON - '+_friends.length+' entries');
   });
 })();
 
@@ -4866,13 +5391,27 @@ loadOpData = function(){ _origLoadOpData2(); loadMotd(); checkMaintenance(); loa
     }).catch(function(){ el.innerHTML='<div style="color:var(--red);font-size:.6rem">Failed to load.</div>'; });
   });
   if(clearBtn) clearBtn.addEventListener('click', function(){
-    if(!confirm('Clear all login logs?')) return;
-    fetch(fbUrl('sc7/creds'),{method:'DELETE'}).then(function(){
-      document.getElementById('loginLogList').innerHTML='<div class="log-nil">No login records.</div>';
-      document.getElementById('loginLogCount').textContent='0';
-      toast('Login logs cleared','255,100,100');
-      auditLog('Clear Logs','Cleared all login records');
-    });
+    // Inline confirmation instead of confirm() which fails in sandboxed contexts
+    if(clearBtn.dataset.confirming){
+      clearBtn.dataset.confirming='';
+      clearBtn.textContent='Clear All';
+      clearBtn.style.background='';
+      fetch(fbUrl('sc7/creds'),{method:'DELETE'}).then(function(){
+        document.getElementById('loginLogList').innerHTML='<div class="log-nil">No login records.</div>';
+        document.getElementById('loginLogCount').textContent='0';
+        toast('Login logs cleared','255,100,100');
+        auditLog('Clear Logs','Cleared all login records');
+      });
+      return;
+    }
+    clearBtn.dataset.confirming='1';
+    clearBtn.textContent='Tap again to confirm';
+    clearBtn.style.background='var(--red,#e74c3c)';
+    setTimeout(function(){
+      clearBtn.dataset.confirming='';
+      clearBtn.textContent='Clear All';
+      clearBtn.style.background='';
+    }, 3000);
   });
 })();
 
@@ -5060,8 +5599,8 @@ function updateExtraStats(){
       if(pL.worldId) worldSet[pL.worldId]=true;
     }
   });
-  try{ document.getElementById('statPrivate').textContent = privateCount; }catch(e){}
-  try{ document.getElementById('statWorlds').textContent = Object.keys(worldSet).length; }catch(e){}
+  try{ animateCount(document.getElementById('statPrivate'), privateCount); }catch(e){}
+  try{ animateCount(document.getElementById('statWorlds'), Object.keys(worldSet).length); }catch(e){}
 }
 
 // ══ [v1.5.0] SCROLL TO TOP ══
@@ -5098,22 +5637,37 @@ logAndCount = function(friendId, entry){
 // ══ [v1.3.5] KEYBOARD SHORTCUTS ══
 (function(){
   document.addEventListener('keydown', function(e){
+    if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'){
+      // Only handle Escape from input fields
+      if(e.key==='Escape'){
+        e.target.blur();
+      }
+      return;
+    }
     // Ctrl+K or Cmd+K → focus search
     if((e.ctrlKey||e.metaKey) && e.key==='k'){
       e.preventDefault();
       var inp = document.getElementById('searchInput');
       if(inp){ inp.focus(); inp.select(); }
+      return;
     }
-    // Escape → blur search, close open card, close overlays
-    if(e.key==='Escape'){
-      var overlay = document.querySelector('.world-detail-overlay');
-      if(overlay){ overlay.remove(); return; }
+    // / → focus search
+    if(e.key==='/'){
+      e.preventDefault();
       var inp = document.getElementById('searchInput');
-      if(document.activeElement===inp){ inp.blur(); return; }
-      if(_openId){ _openId=null; renderFriends(); }
+      if(inp){ inp.focus(); }
+      return;
     }
-    // R → refresh (when not typing)
-    if(e.key==='r' && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){
+    // Escape → close overlays, then bio search, then open card
+    if(e.key==='Escape'){
+      var overlay = document.querySelector('.kbd-overlay') || document.querySelector('.world-detail-overlay') || document.querySelector('.alert-cfg-overlay') || document.querySelector('.session-summary-overlay') || document.querySelector('.tag-dialog-overlay');
+      if(overlay){ overlay.remove(); return; }
+      if(_bioSearchIds){ _bioSearchIds=null; renderFriends(); return; }
+      if(_openId){ _openId=null; renderFriends(); }
+      return;
+    }
+    // R → refresh
+    if(e.key==='r' || e.key==='R'){
       var btn = document.getElementById('refreshBtn');
       if(btn) btn.click();
     }
@@ -5154,13 +5708,24 @@ renderFriends = function(){
   });
   var total = _friends.length;
   var colors = {active:'var(--green)',join:'var(--cyan)',ask:'var(--amber)',busy:'var(--red)',offline:'var(--mute)'};
+  var labels = {active:'Online',join:'Join Me',ask:'Ask Me',busy:'Busy',offline:'Offline'};
   var html = '';
   ['active','join','ask','busy','offline'].forEach(function(k){
     if(counts[k]>0){
       var pct = Math.max(counts[k]/total*100, 2);
-      html += '<span style="width:'+pct+'%;background:'+colors[k]+'" title="'+k+': '+counts[k]+'"></span>';
+      html += '<span style="width:'+pct+'%;background:'+colors[k]+'" title="'+labels[k]+': '+counts[k]+' ('+Math.round(counts[k]/total*100)+'%)"></span>';
     }
   });
+  // Legend below the bar with percentages and click-to-filter
+  html += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;justify-content:center">';
+  ['active','join','ask','busy','offline'].forEach(function(k){
+    if(counts[k]>0){
+      var pctLabel = Math.round(counts[k]/total*100);
+      var filterTarget = k==='active'?'online':k==='offline'?'offline':'online';
+      html += '<span style="font-size:.42rem;color:var(--dim);display:flex;align-items:center;gap:3px;font-family:\'JetBrains Mono\',monospace;cursor:pointer;transition:color .15s" onmouseenter="this.style.color=\'var(--fg)\'" onmouseleave="this.style.color=\'var(--dim)\'" title="Click to filter '+labels[k]+'"><span style="width:6px;height:6px;border-radius:50%;background:'+colors[k]+'"></span>'+labels[k]+' '+counts[k]+' <span style="opacity:.5">('+pctLabel+'%)</span></span>';
+    }
+  });
+  html += '</div>';
   bar.innerHTML = html;
 };
 
@@ -5329,14 +5894,36 @@ function showTagManager(fid){
   var name = friend.displayName||friend.username||fid;
   var currentTags = getTagsForFriend(fid);
   var allTags = getAllTags();
-  var input = prompt('Tags for '+name+' (comma-separated).\nCurrent: '+(currentTags.join(', ')||'none')+'\nExisting tags: '+(allTags.join(', ')||'none'));
-  if(input===null) return;
-  _friendTags[fid] = input.split(',').map(function(t){ return t.trim().toLowerCase(); }).filter(function(t){ return t.length>0; });
-  if(!_friendTags[fid].length) delete _friendTags[fid];
-  _friendTags[fid] && _friendTags[fid].forEach(function(t){ getTagColor(t); });
-  saveTags();
-  renderFriends();
-  toast('Tags updated for '+name,'168,85,247');
+  // Inline tag dialog instead of prompt()
+  var ov = document.createElement('div');
+  ov.className = 'tag-dialog-overlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;';
+  var box = document.createElement('div');
+  box.style.cssText='background:var(--card-bg,#1e1e2e);border-radius:12px;padding:16px;width:90%;max-width:340px;';
+  box.innerHTML='<div style="font-size:.75rem;font-weight:600;color:var(--teal,#1de9b6);margin-bottom:8px">Tags for '+esc(name)+'</div>'+
+    (allTags.length?'<div style="font-size:.6rem;color:var(--muted,#aaa);margin-bottom:6px">Existing: '+allTags.map(function(t){return esc(t);}).join(', ')+'</div>':'')+
+    '<input id="tagDialogInput" type="text" value="'+esc(currentTags.join(', '))+'" placeholder="tag1, tag2, ..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid var(--border,#333);background:var(--bg,#111);color:var(--fg,#eee);font-size:.7rem;margin-bottom:10px">'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end">'+
+    '<button id="tagDialogCancel" style="padding:6px 14px;border-radius:6px;border:none;background:var(--border,#333);color:var(--fg,#eee);font-size:.65rem;cursor:pointer">Cancel</button>'+
+    '<button id="tagDialogSave" style="padding:6px 14px;border-radius:6px;border:none;background:var(--teal,#1de9b6);color:#111;font-size:.65rem;font-weight:600;cursor:pointer">Save</button>'+
+    '</div>';
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+  var inp = document.getElementById('tagDialogInput');
+  inp.focus(); inp.select();
+  function doSave(){
+    var val = inp.value;
+    _friendTags[fid] = val.split(',').map(function(t){ return t.trim().toLowerCase(); }).filter(function(t){ return t.length>0; });
+    if(!_friendTags[fid].length) delete _friendTags[fid];
+    _friendTags[fid] && _friendTags[fid].forEach(function(t){ getTagColor(t); });
+    saveTags(); renderFriends();
+    toast('Tags updated for '+name,'168,85,247');
+    ov.remove();
+  }
+  document.getElementById('tagDialogSave').addEventListener('click', doSave);
+  document.getElementById('tagDialogCancel').addEventListener('click', function(){ ov.remove(); });
+  ov.addEventListener('click', function(e){ if(e.target===ov) ov.remove(); });
+  inp.addEventListener('keydown', function(e){ if(e.key==='Enter') doSave(); if(e.key==='Escape') ov.remove(); });
 }
 
 function renderGroupsView(list){
@@ -5815,6 +6402,8 @@ function showSessionSummary(){
   html += '<div class="ss-stat"><span class="ss-label">Session duration</span><span class="ss-val">'+s.duration+'</span></div>';
   html += '<div class="ss-stat"><span class="ss-label">Events tracked</span><span class="ss-val">'+s.events+'</span></div>';
   html += '<div class="ss-stat"><span class="ss-label">Currently online</span><span class="ss-val">'+s.onlineNow+' / '+s.totalFriends+'</span></div>';
+  html += '<div class="ss-stat"><span class="ss-label">Peak online</span><span class="ss-val">'+(window._peakOnline||0)+'</span></div>';
+  html += '<div class="ss-stat"><span class="ss-label">Refreshes</span><span class="ss-val">'+(_refreshCount||0)+'</span></div>';
   if(s.mostActive) html += '<div class="ss-stat"><span class="ss-label">Most active</span><span class="ss-val">'+esc(s.mostActive)+'</span></div>';
   if(s.cameOnline.length){
     html += '<div class="ss-section"><h4>Came Online ('+s.cameOnline.length+')</h4>';
@@ -6002,6 +6591,30 @@ function openDiscordConfig(){
 
 document.getElementById('discordCfgBtn').addEventListener('click', openDiscordConfig);
 
+// ══ [v1.7.0] COPY ONLINE FRIENDS LIST ══
+document.getElementById('copyOnlineBtn').addEventListener('click', function(){
+  var online = _friends.filter(function(f){ return isOnline(f); });
+  if(!online.length){ toast('No friends online','255,100,100'); return; }
+  var lines = online.map(function(f){
+    var plat = platformLabel(f)||'?';
+    var loc = '';
+    if(f.location && f.location!=='private' && f.location!=='offline' && f.location!=='traveling'){
+      var pLoc = parseLocation(f.location);
+      loc = _worldCache[pLoc.worldId] || '';
+    } else if(f.location==='private'){
+      loc = 'Private';
+    }
+    return f.displayName + ' [' + plat + ']' + (loc ? ' — ' + loc : '');
+  });
+  var text = '🟢 Online Friends (' + online.length + ')\n' + lines.join('\n');
+  navigator.clipboard.writeText(text).then(function(){
+    toast('Copied ' + online.length + ' online friends','29,233,182');
+  }).catch(function(){
+    toast('Copy failed — try again','255,100,100');
+  });
+  auditLog('Copy','Online friends list — '+online.length+' entries');
+});
+
 // ══ WORLD DETAIL PANEL ══
 function showWorldDetail(worldId){
   if(!worldId) return;
@@ -6061,12 +6674,343 @@ function showWorldDetail(worldId){
       w.unityPackages.forEach(function(u){ if(u.platform && platforms.indexOf(u.platform)<0) platforms.push(u.platform); });
     }
     if(platforms.length) html+='<div class="wd-info-row"><span class="wd-info-label">Platforms</span><span class="wd-info-val">'+platforms.map(function(p){ return p==='standalonewindows'?'PC':p==='android'?'Quest':esc(p); }).join(', ')+'</span></div>';
-    html+='<div class="wd-info-row"><span class="wd-info-label">World ID</span><span class="wd-info-val" style="font-size:.45rem;color:var(--mute);word-break:break-all">'+esc(worldId)+'</span></div>';
+    html+='<div class="wd-info-row"><span class="wd-info-label">World ID</span><span class="wd-info-val" style="font-size:.45rem;color:var(--mute);word-break:break-all;cursor:pointer" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+esc(worldId)+'\').then(function(){});this.style.color=\'var(--teal)\';var s=this;setTimeout(function(){s.style.color=\'var(--mute)\'},800)" title="Click to copy">'+esc(worldId)+'</span></div>';
     html+='</div>';
     html+='</div>';
     overlay.querySelector('.world-detail-panel').innerHTML = html;
   });
 }
+
+// ══ [v1.7.0] KEYBOARD SHORTCUT HELP OVERLAY ══
+function showKbdHelp(){
+  var existing = document.querySelector('.kbd-overlay');
+  if(existing){ existing.remove(); return; }
+  var overlay = document.createElement('div');
+  overlay.className = 'kbd-overlay';
+  overlay.innerHTML = '<div class="kbd-panel">'+
+    '<button class="kbd-close" title="Close">&times;</button>'+
+    '<h2>KEYBOARD SHORTCUTS</h2>'+
+    '<div class="kbd-row"><kbd>Ctrl+K</kbd><span class="kbd-desc">Focus search bar</span></div>'+
+    '<div class="kbd-row"><kbd>/</kbd><span class="kbd-desc">Focus search bar</span></div>'+
+    '<div class="kbd-row"><kbd>R</kbd><span class="kbd-desc">Refresh friend list</span></div>'+
+    '<div class="kbd-row"><kbd>Esc</kbd><span class="kbd-desc">Close overlay / clear search / collapse card</span></div>'+
+    '<div class="kbd-row"><kbd>?</kbd><span class="kbd-desc">Show this help</span></div>'+
+    '<div class="kbd-row"><kbd>1-5</kbd><span class="kbd-desc">Switch filter tab (All, Fav, Online, Offline, Map)</span></div>'+
+    '<div class="kbd-row"><kbd>S</kbd><span class="kbd-desc">Cycle sort mode</span></div>'+
+    '<div class="kbd-row"><kbd>C</kbd><span class="kbd-desc">Toggle compact view</span></div>'+
+    '<div class="kbd-row"><kbd>N</kbd><span class="kbd-desc">Toggle notification sounds</span></div>'+
+    '<div class="kbd-row"><kbd>T</kbd><span class="kbd-desc">Toggle light/dark theme</span></div>'+
+    '<div style="margin-top:10px;font-size:.5rem;color:var(--mute);text-align:center">Press <kbd style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.2);border-radius:3px;padding:0 4px;font-size:.5rem;color:var(--teal);font-family:\'JetBrains Mono\',monospace">Esc</kbd> to close</div>'+
+  '</div>';
+  overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
+  overlay.querySelector('.kbd-close').addEventListener('click', function(){ overlay.remove(); });
+  document.body.appendChild(overlay);
+}
+
+// Add ? and number keys to existing keyboard handler
+(function(){
+  var origHandler = document.onkeydown;
+  document.addEventListener('keydown', function(e){
+    if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA') return;
+    if(e.key==='?' || (e.shiftKey && e.key==='/')){
+      e.preventDefault();
+      showKbdHelp();
+      return;
+    }
+    // Number keys to switch filters
+    var filterMap = {'1':'all','2':'favorites','3':'online','4':'offline','5':'worldmap'};
+    if(filterMap[e.key] && !e.ctrlKey && !e.metaKey){
+      var tabs = document.querySelectorAll('.ftab');
+      tabs.forEach(function(t){
+        t.classList.toggle('on', t.dataset.f === filterMap[e.key]);
+      });
+      _filter = filterMap[e.key];
+      renderFriends();
+      return;
+    }
+    // S → cycle sort
+    if(e.key==='s' || e.key==='S'){
+      var sortBtn = document.getElementById('sortBtn');
+      if(sortBtn) sortBtn.click();
+      return;
+    }
+    // N → toggle notification sounds
+    if(e.key==='n' || e.key==='N'){
+      var soundToggle = document.getElementById('soundToggle');
+      if(soundToggle) soundToggle.click();
+      return;
+    }
+    // T → toggle theme
+    if(e.key==='t' || e.key==='T'){
+      var themeToggle = document.getElementById('themeToggle');
+      if(themeToggle) themeToggle.click();
+      return;
+    }
+    // C → toggle compact
+    if(e.key==='c' || e.key==='C'){
+      var viewToggle = document.getElementById('viewToggle');
+      if(viewToggle) viewToggle.click();
+      return;
+    }
+  });
+})();
+
+// ══ [v1.7.0] SCROLL TO FRIEND ══
+function scrollToFriend(uid){
+  _filter = 'all';
+  _search = '';
+  document.getElementById('searchInput').value = '';
+  document.querySelectorAll('.ftab').forEach(function(t){ t.classList.toggle('on', t.dataset.f==='all'); });
+  renderFriends();
+  setTimeout(function(){
+    var card = document.querySelector('.f-card[data-id="'+uid+'"]');
+    if(card){
+      card.scrollIntoView({behavior:'smooth', block:'center'});
+      card.style.boxShadow = '0 0 0 2px var(--teal), 0 0 20px rgba(168,85,247,.3)';
+      setTimeout(function(){ card.style.boxShadow = ''; }, 2000);
+    }
+  }, 100);
+}
+
+// ══ [v1.7.0] QUICK SUMMARY POPUP ══
+(function(){
+  var ratio = document.getElementById('barRatio');
+  if(!ratio) return;
+  ratio.style.cursor = 'pointer';
+  ratio.title = 'Click for quick summary';
+  ratio.addEventListener('click', function(e){
+    e.stopPropagation();
+    var existing = document.getElementById('quickSummaryPopup');
+    if(existing){ existing.remove(); return; }
+    var onCount = _friends.filter(function(f){ return isOnline(f); }).length;
+    var offCount = _friends.length - onCount;
+    var inWorld = _friends.filter(function(f){ return isOnline(f) && f.location && f.location!=='private' && f.location!=='offline' && f.location!=='traveling'; }).length;
+    var priv = _friends.filter(function(f){ return isOnline(f) && f.location==='private'; }).length;
+    var uniqueWorlds = {};
+    _friends.forEach(function(f){
+      if(!isOnline(f)) return;
+      var pLoc = parseLocation(f.location||'');
+      if(pLoc.worldId) uniqueWorlds[pLoc.worldId] = (_worldCache[pLoc.worldId]||pLoc.worldId);
+    });
+    var worldCount = Object.keys(uniqueWorlds).length;
+    var popup = document.createElement('div');
+    popup.id = 'quickSummaryPopup';
+    popup.style.cssText = 'position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:150;background:rgba(8,6,26,.95);backdrop-filter:blur(16px);border:1px solid rgba(168,85,247,.3);border-radius:12px;padding:12px 16px;min-width:200px;animation:slideUp .2s ease;box-shadow:0 8px 32px rgba(0,0,0,.5)';
+    popup.innerHTML = '<div style="font-size:.55rem;font-weight:800;color:var(--teal);letter-spacing:.08em;margin-bottom:8px;text-transform:uppercase">Quick Summary</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:.6rem">'+
+        '<div style="color:var(--dim)">Online</div><div style="color:var(--green);font-weight:700;font-family:\'JetBrains Mono\',monospace">'+onCount+'</div>'+
+        '<div style="color:var(--dim)">Offline</div><div style="color:var(--mute);font-weight:700;font-family:\'JetBrains Mono\',monospace">'+offCount+'</div>'+
+        '<div style="color:var(--dim)">In World</div><div style="color:var(--cyan);font-weight:700;font-family:\'JetBrains Mono\',monospace">'+inWorld+'</div>'+
+        '<div style="color:var(--dim)">Private</div><div style="color:var(--amber);font-weight:700;font-family:\'JetBrains Mono\',monospace">'+priv+'</div>'+
+        '<div style="color:var(--dim)">Worlds</div><div style="color:var(--purple);font-weight:700;font-family:\'JetBrains Mono\',monospace">'+worldCount+'</div>'+
+        '<div style="color:var(--dim)">Events</div><div style="color:var(--amber);font-weight:700;font-family:\'JetBrains Mono\',monospace">'+_todayN+'</div>'+
+      '</div>'+
+      '<div style="font-size:.42rem;color:var(--mute);margin-top:6px;text-align:center">tap to dismiss</div>';
+    popup.addEventListener('click', function(){ popup.remove(); });
+    document.body.appendChild(popup);
+    // Auto-dismiss after 5s
+    setTimeout(function(){ if(popup.parentNode) popup.remove(); }, 5000);
+  });
+})();
+
+// ══ [v1.7.0] AUTO-REFRESH PROGRESS BAR ══
+(function(){
+  var bar = document.getElementById('refreshProgressBar');
+  if(!bar) return;
+  var interval = null;
+  var startTime = 0;
+  var duration = 60000; // default 60s
+
+  window._refreshProgressStart = function(dur){
+    duration = dur || 60000;
+    startTime = Date.now();
+    bar.classList.remove('done');
+    bar.classList.add('active');
+    bar.style.width = '0%';
+    clearInterval(interval);
+    interval = setInterval(function(){
+      var elapsed = Date.now() - startTime;
+      var pct = Math.min((elapsed/duration)*100, 98);
+      bar.style.width = pct + '%';
+      if(elapsed >= duration){
+        clearInterval(interval);
+      }
+    }, 200);
+  };
+
+  window._refreshProgressDone = function(){
+    clearInterval(interval);
+    bar.classList.remove('active');
+    bar.classList.add('done');
+    setTimeout(function(){ bar.style.width='0%'; bar.classList.remove('done'); }, 800);
+  };
+})();
+
+// ══ [v1.7.0] PAGE VISIBILITY — PAUSE/RESUME REFRESH ══
+(function(){
+  var wasHidden = false;
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){
+      wasHidden = true;
+    } else if(wasHidden){
+      wasHidden = false;
+      // Page came back — if we have an auth cookie, do an immediate refresh
+      if(_authCookie && _friends.length > 0){
+        document.getElementById('refreshing').style.display='flex';
+        loadFriends().finally(function(){
+          document.getElementById('refreshing').style.display='none';
+          if(window._refreshProgressDone) _refreshProgressDone();
+        });
+      }
+    }
+  });
+})();
+
+// ══ [v1.7.0] FILTER TAB SWITCH ANIMATION ══
+(function(){
+  var tabs = document.querySelectorAll('.ftab');
+  tabs.forEach(function(tab){
+    var origClick = null; // We'll wrap the existing handler
+    tab.addEventListener('click', function(){
+      var list = document.getElementById('friendsList');
+      if(list){
+        list.classList.add('switching');
+        setTimeout(function(){ list.classList.remove('switching'); }, 180);
+      }
+    }, true); // capture phase — runs before the existing handler
+  });
+})();
+
+// ══ [v1.7.0] DOUBLE-CLICK FRIEND CARD TO OPEN VRC PROFILE ══
+(function(){
+  var list = document.getElementById('friendsList');
+  if(!list) return;
+  list.addEventListener('dblclick', function(e){
+    var card = e.target.closest('.f-card');
+    if(!card) return;
+    if(e.target.closest('.f-star') || e.target.closest('.f-name') || e.target.closest('button') || e.target.closest('textarea') || e.target.closest('a') || e.target.closest('input')) return;
+    var uid = card.getAttribute('data-id');
+    if(uid){
+      window.open('https://vrchat.com/home/user/' + encodeURIComponent(uid), '_blank');
+      toast('Opening VRC profile…', '168,85,247');
+    }
+  });
+})();
+
+// ══ [v1.7.0] CONNECTION STATUS INDICATOR WITH LATENCY ══
+(function(){
+  var connEl = document.getElementById('connStatus');
+  if(!connEl) return;
+  var failCount = 0;
+  var _origVrcFetch = vrcFetch;
+  vrcFetch = function(){
+    var t0 = Date.now();
+    return _origVrcFetch.apply(this, arguments).then(function(r){
+      failCount = 0;
+      var latency = Date.now() - t0;
+      var cls = latency > 3000 ? 'conn-indicator slow' : 'conn-indicator';
+      var label = latency > 3000 ? 'SLOW' : 'LIVE';
+      connEl.className = cls;
+      connEl.innerHTML = '<span class="conn-dot"></span>'+label+'<span class="conn-latency">'+latency+'ms</span>';
+      return r;
+    }).catch(function(err){
+      failCount++;
+      if(failCount >= 2){
+        connEl.className = 'conn-indicator disconnected';
+        connEl.innerHTML = '<span class="conn-dot"></span>OFFLINE';
+      }
+      throw err;
+    });
+  };
+})();
+
+// ══ [v1.7.0] LIVE ACTIVITY TICKER ══
+var _tickerQueue = [];
+function updateActivityTicker(friendId, entry){
+  var ticker = document.getElementById('activityTicker');
+  if(!ticker) return;
+  // Find friend name
+  var name = friendId;
+  for(var i=0;i<_friends.length;i++){
+    if(_friends[i].id===friendId){ name=_friends[i].displayName||friendId; break; }
+  }
+  // Determine icon color
+  var dotColor = 'var(--teal)';
+  var t = entry.type||'';
+  if(t==='online') dotColor = 'var(--green)';
+  else if(t==='offline'||t==='leave') dotColor = 'var(--red)';
+  else if(t==='join') dotColor = 'var(--cyan)';
+  else if(t==='status'||t==='statusmsg') dotColor = 'var(--amber)';
+  else if(t==='avatar') dotColor = 'var(--purple)';
+  // Build ticker content
+  var text = entry.text||'Activity detected';
+  var now = new Date();
+  var timeStr = now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  ticker.innerHTML = '<span class="tick-icon" style="background:'+dotColor+';box-shadow:0 0 6px '+dotColor+'"></span>'+
+    '<span class="tick-text"><span class="tick-name" style="cursor:pointer" onclick="scrollToFriend(\''+esc(friendId)+'\')">'+esc(name)+'</span> — '+esc(text)+'</span>'+
+    '<span class="tick-time">'+timeStr+'</span>';
+  ticker.style.display = 'flex';
+  ticker.style.borderColor = dotColor.indexOf('var')===0 ? 'rgba(168,85,247,.15)' : dotColor;
+  // Auto-hide after 30s
+  clearTimeout(ticker._hideTimer);
+  ticker._hideTimer = setTimeout(function(){ ticker.style.display='none'; }, 30000);
+}
+
+// ══ [v1.7.0] SCROLL-TO-TOP BUTTON ══
+(function(){
+  var btn = document.createElement('button');
+  btn.className = 'scroll-top-btn';
+  btn.innerHTML = '&#8593;';
+  btn.title = 'Back to top';
+  btn.setAttribute('aria-label','Scroll to top');
+  document.body.appendChild(btn);
+  var ticking = false;
+  window.addEventListener('scroll', function(){
+    if(!ticking){
+      requestAnimationFrame(function(){
+        btn.classList.toggle('visible', window.scrollY > 400);
+        ticking = false;
+      });
+      ticking = true;
+    }
+  });
+  btn.addEventListener('click', function(){
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+})();
+
+// ══ [v1.7.0] STAT TILE TOOLTIPS ══
+(function(){
+  var tiles = document.querySelectorAll('.stat-tile');
+  tiles.forEach(function(tile){
+    var label = tile.querySelector('.s-label');
+    if(!label) return;
+    tile.style.position = 'relative';
+    tile.addEventListener('mouseenter', function(){
+      var val = tile.querySelector('.s-val');
+      if(!val) return;
+      var tooltipText = '';
+      var l = label.textContent.toLowerCase();
+      if(l==='online') tooltipText = val.textContent + ' friends currently online';
+      else if(l==='in world') tooltipText = val.textContent + ' friends in a public/friends+ world';
+      else if(l==='friends') tooltipText = val.textContent + ' total friends loaded';
+      else if(l==='events') tooltipText = val.textContent + ' events tracked today';
+      else if(l==='private') tooltipText = val.textContent + ' friends in private instances';
+      else if(l==='worlds') tooltipText = val.textContent + ' unique worlds occupied';
+      if(tooltipText){
+        var tip = document.createElement('div');
+        tip.className = 'status-tooltip';
+        tip.textContent = tooltipText;
+        tile.appendChild(tip);
+        requestAnimationFrame(function(){ tip.style.opacity = '1'; });
+      }
+    });
+    tile.addEventListener('mouseleave', function(){
+      var tip = tile.querySelector('.status-tooltip');
+      if(tip) tip.remove();
+    });
+  });
+})();
 
 </script>
 </body>
