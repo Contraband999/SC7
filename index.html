@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.3</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.4</div>
     </div>
 
     <!-- Credential form -->
@@ -1537,7 +1537,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.7.3</span>
+        <span class="ver-tag">v1.7.4</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1643,7 +1643,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.3</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.4</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1654,7 +1654,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.7.3<br>
+      SC7 Activity Logger &bull; v1.7.4<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1675,7 +1675,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.7.3</span>
+        <span class="ver-tag">v1.7.4</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1986,7 +1986,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.7.3';
+var SC7_VERSION = '1.7.4';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -2198,6 +2198,7 @@ function getAllTags(){
 // ══ [v1.5.0] SESSION SUMMARY ══
 var _sessionOnlineLog = {}; // {friendId: [{came:ts, went:ts|null}]}
 var _sessionEventCount = 0;
+var _refreshCount = 0;
 
 // ══ [v1.5.0] WORLD ANALYTICS ══
 var _worldVisitHistory = {}; // {worldId: {name:str, visits:[{ts,friendId,friendName}]}}
@@ -2709,9 +2710,19 @@ function detectChanges(friends){
     var plat = f.last_platform||f.platform||'';
     var bio = f.bio||'';
     var dname = f.displayName||'';
+    var profPic = f.profilePicOverride||'';
+    var uIcon = f.userIcon||'';
+    var bioLinks = (f.bioLinks&&f.bioLinks.length)?f.bioLinks.slice():[];
+    var allowCopy = f.allowAvatarCopying;
+    var fState = f.state||'';
+    var traveling = f.travelingToLocation||'';
+    // Extract group tags from tags array
+    var groupTags = [];
+    if(f.tags&&f.tags.length){ f.tags.forEach(function(t){ if(t.indexOf('group_')===0) groupTags.push(t); }); }
+    groupTags.sort();
     if(!prev){
       resolveLocation(loc).then(function(resolved){
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
         // [v1.3.8] Log initial state for friends already online at session start
         // [v1.7.2] Enriched snapshot with status, platform, status message
         if(nowOnline){
@@ -2764,6 +2775,59 @@ function detectChanges(friends){
       logAndCount(f.id, {icon:'✏️', type:'namechange', text:'Name: '+prevName+' → '+dname, nameOld:prevName, nameNew:dname, ts:ts});
     }
 
+    // [v1.7.4] Track profile picture changes
+    var prevPic = prev.profilePic||'';
+    if(prevPic!==profPic && (profPic || prevPic)){
+      logAndCount(f.id, {icon:'🖼️', type:'profilepic', text:'Profile picture '+(profPic?'changed':'removed'), picOld:prevPic||'(none)', picNew:profPic||'(removed)', ts:ts});
+    }
+
+    // [v1.7.4] Track user icon changes
+    var prevIcon = prev.userIcon||'';
+    if(prevIcon!==uIcon && (uIcon || prevIcon)){
+      logAndCount(f.id, {icon:'🏷️', type:'usericon', text:'User icon '+(uIcon?'changed':'removed'), iconOld:prevIcon||'(none)', iconNew:uIcon||'(removed)', ts:ts});
+    }
+
+    // [v1.7.4] Track bio links changes
+    var prevLinks = prev.bioLinks||[];
+    var linksChanged = prevLinks.length!==bioLinks.length || prevLinks.some(function(l,i){ return l!==bioLinks[i]; });
+    if(linksChanged && (bioLinks.length||prevLinks.length)){
+      var added = bioLinks.filter(function(l){ return prevLinks.indexOf(l)===-1; });
+      var removed = prevLinks.filter(function(l){ return bioLinks.indexOf(l)===-1; });
+      logAndCount(f.id, {icon:'🔗', type:'biolinks', text:'Bio links updated'+(added.length?' (+'+added.length+')':'')+(removed.length?' (-'+removed.length+')':''), linksOld:prevLinks, linksNew:bioLinks, linksAdded:added, linksRemoved:removed, ts:ts});
+    }
+
+    // [v1.7.4] Track avatar copying permission changes
+    if(prev.allowCopy!==undefined && allowCopy!==undefined && prev.allowCopy!==allowCopy){
+      logAndCount(f.id, {icon:'📋', type:'avatarcopy', text:'Avatar copying '+(allowCopy?'enabled':'disabled'), copyOld:prev.allowCopy, copyNew:allowCopy, ts:ts});
+    }
+
+    // [v1.7.4] Track state changes (online/active/etc)
+    var prevState = prev.state||'';
+    if(prevState && fState && prevState!==fState){
+      logAndCount(f.id, {icon:'⚡', type:'statechange', text:'State: '+prevState+' → '+fState, stateOld:prevState, stateNew:fState, ts:ts});
+    }
+
+    // [v1.7.4] Track group membership changes (group_ tags)
+    var prevGroups = prev.groupTags||[];
+    var groupsChanged = prevGroups.length!==groupTags.length || prevGroups.some(function(g,i){ return g!==groupTags[i]; });
+    if(groupsChanged && (groupTags.length||prevGroups.length)){
+      var gAdded = groupTags.filter(function(g){ return prevGroups.indexOf(g)===-1; });
+      var gRemoved = prevGroups.filter(function(g){ return groupTags.indexOf(g)===-1; });
+      if(gAdded.length||gRemoved.length){
+        logAndCount(f.id, {icon:'👥', type:'groupchange', text:'Group membership changed'+(gAdded.length?' (+'+gAdded.length+')':'')+(gRemoved.length?' (-'+gRemoved.length+')':''), groupsAdded:gAdded, groupsRemoved:gRemoved, ts:ts});
+      }
+    }
+
+    // [v1.7.4] Track traveling state
+    var prevTraveling = prev.traveling||'';
+    if(prevTraveling!==traveling){
+      if(traveling && !prevTraveling){
+        logAndCount(f.id, {icon:'✈️', type:'traveling', text:'Traveling to new instance...', travelDest:traveling, ts:ts});
+      } else if(!traveling && prevTraveling){
+        logAndCount(f.id, {icon:'✈️', type:'arrived', text:'Arrived at destination', ts:ts});
+      }
+    }
+
     if(prev.online!==nowOnline){
       if(nowOnline){
         var onPlat = platformLabel(f)||'Unknown';
@@ -2788,36 +2852,54 @@ function detectChanges(friends){
         // [v1.5.0] Session tracking
         trackSessionOffline(f.id, ts);
         _sessionEventCount++;
-        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat, bio:bio, displayName:dname};
+        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:'', groupTags:groupTags};
       }
       return;
     }
 
     if(nowOnline && prev.location!==loc){
       var job = resolveLocation(loc).then(function(resolved){
-        if(prev.resolved && !prev.resolved.special){
-          logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label, world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
-          sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label);
-        }
-        if(!resolved.special){
-          var mates = companionsAt(friends, loc, f.id);
-          var withTxt = mates.length ? ' — with '+mates.map(function(m){return m.name;}).join(', ') : '';
-          logAndCount(f.id, {icon:'~', type:'join', text:'Joined '+resolved.label+withTxt, sub:mates.length?('With: '+mates.map(function(m){return m.name;}).join(', ')):null, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, companions:mates, ts:ts});
-          // [v1.5.0] Activity alerts + world analytics + discord
-          checkActivityAlerts(f.id, 'join', 'Joined '+resolved.label);
-          recordWorldVisit(resolved.worldId, resolved.worldName, f.id, f.displayName||f.username);
-          _sessionEventCount++;
-          sendDiscordWebhook(f.displayName||f.username, 'join', 'Joined '+resolved.label);
+        // [v1.7.4] Detect same-world instance change vs different world
+        var sameWorld = prev.resolved && !prev.resolved.special && !resolved.special && prev.resolved.worldId === resolved.worldId;
+        var isGroupInstance = !!(resolved.groupId);
+        if(sameWorld){
+          // Instance change within same world
+          var changeNote = 'Changed instance in '+resolved.worldName;
+          if(prev.resolved.type!==resolved.type) changeNote += ' ('+prev.resolved.type+' → '+resolved.type+')';
+          if(isGroupInstance && !prev.resolved.groupId) changeNote = 'Created group instance in '+resolved.worldName;
+          logAndCount(f.id, {icon:'🔄', type:'instancechange', text:changeNote, world:{id:resolved.worldId,name:resolved.worldName}, instanceOld:prev.resolved.instanceId, instanceNew:resolved.instanceId, typeOld:prev.resolved.type, typeNew:resolved.type, groupOld:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, groupNew:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, isGroupCreate:isGroupInstance&&!prev.resolved.groupId, ts:ts});
+          sendDiscordWebhook(f.displayName||f.username, 'instancechange', changeNote);
         } else {
-          logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
+          // Different world — log leave + join as before
+          if(prev.resolved && !prev.resolved.special){
+            logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label, world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
+            sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label);
+          }
+          if(!resolved.special){
+            var mates = companionsAt(friends, loc, f.id);
+            var withTxt = mates.length ? ' — with '+mates.map(function(m){return m.name;}).join(', ') : '';
+            var joinText = 'Joined '+resolved.label+withTxt;
+            // [v1.7.4] Note if they created a group instance
+            if(isGroupInstance){
+              joinText = 'Joined '+resolved.label+' (group: '+resolved.groupName+')'+withTxt;
+            }
+            logAndCount(f.id, {icon:'~', type:'join', text:joinText, sub:mates.length?('With: '+mates.map(function(m){return m.name;}).join(', ')):null, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, companions:mates, isGroupInstance:isGroupInstance, ts:ts});
+            // [v1.5.0] Activity alerts + world analytics + discord
+            checkActivityAlerts(f.id, 'join', 'Joined '+resolved.label);
+            recordWorldVisit(resolved.worldId, resolved.worldName, f.id, f.displayName||f.username);
+            _sessionEventCount++;
+            sendDiscordWebhook(f.displayName||f.username, 'join', 'Joined '+resolved.label);
+          } else {
+            logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
+          }
         }
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
       });
       jobs.push(job);
       return;
     }
 
-    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname};
+    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
   });
   return Promise.all(jobs);
 }
@@ -2836,6 +2918,15 @@ function logIconClass(e){
   if(t==='snapshot') return 'ic-online';
   if(t==='bio') return 'ic-statusmsg';
   if(t==='namechange') return 'ic-status';
+  if(t==='profilepic') return 'ic-avatar';
+  if(t==='usericon') return 'ic-avatar';
+  if(t==='biolinks') return 'ic-statusmsg';
+  if(t==='avatarcopy') return 'ic-status';
+  if(t==='statechange') return 'ic-status';
+  if(t==='groupchange') return 'ic-join';
+  if(t==='traveling') return 'ic-leave';
+  if(t==='arrived') return 'ic-join';
+  if(t==='instancechange') return 'ic-join';
   return 'ic-online';
 }
 function logIconChar(e){
@@ -2851,6 +2942,15 @@ function logIconChar(e){
   if(t==='statusmsg') return '💬';
   if(t==='bio') return '📝';
   if(t==='namechange') return '✏️';
+  if(t==='profilepic') return '🖼️';
+  if(t==='usericon') return '🏷️';
+  if(t==='biolinks') return '🔗';
+  if(t==='avatarcopy') return '📋';
+  if(t==='statechange') return '⚡';
+  if(t==='groupchange') return '👥';
+  if(t==='traveling') return '✈️';
+  if(t==='arrived') return '✈️';
+  if(t==='instancechange') return '🔄';
   return '›';
 }
 
@@ -3631,6 +3731,85 @@ function buildLogDetail(e, entries, idx){
     html+='</div>';
     html+='</div>';
   }
+  // [v1.7.4] Instance change — show old/new instance, type change, group info
+  if(type==='instancechange'){
+    html+='<div class="log-detail">';
+    if(e.world) html+='<div class="log-detail-row"><span class="log-detail-label">World</span><span class="log-detail-val"><span class="ld-world-name" style="cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showWorldDetail(\''+esc(e.world.id||'')+'\')">'+esc(e.world.name||'?')+'</span></span></div>';
+    if(e.instanceOld) html+='<div class="log-detail-row"><span class="log-detail-label">Old Instance</span><span class="log-detail-val" style="color:var(--mute)">'+esc(e.instanceOld)+(e.typeOld?' <span class="ld-instance-type '+instanceTypeCls(e.typeOld)+'">'+esc(e.typeOld)+'</span>':'')+'</span></div>';
+    if(e.instanceNew) html+='<div class="log-detail-row"><span class="log-detail-label">New Instance</span><span class="log-detail-val">'+esc(e.instanceNew)+(e.typeNew?' <span class="ld-instance-type '+instanceTypeCls(e.typeNew)+'">'+esc(e.typeNew)+'</span>':'')+'</span></div>';
+    if(e.groupOld&&e.groupOld.name) html+='<div class="log-detail-row"><span class="log-detail-label">Old Group</span><span class="log-detail-val" style="color:var(--mute)">'+esc(e.groupOld.name)+'</span></div>';
+    if(e.groupNew&&e.groupNew.name) html+='<div class="log-detail-row"><span class="log-detail-label">'+(e.isGroupCreate?'Created Group':'New Group')+'</span><span class="log-detail-val" style="color:'+(e.isGroupCreate?'var(--green)':'var(--fg)')+'">'+esc(e.groupNew.name)+'</span></div>';
+    html+='</div>';
+  }
+  // [v1.7.4] Profile picture change
+  if(type==='profilepic'){
+    html+='<div class="log-detail">';
+    html+='<div style="display:flex;gap:10px;align-items:center;padding:6px 0">';
+    if(e.picOld&&e.picOld!=='(none)') html+='<div style="text-align:center"><img src="'+esc(e.picOld)+'" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'"><div style="font-size:.5rem;color:var(--mute);margin-top:2px">Before</div></div>';
+    html+='<span style="color:var(--purple);font-size:.9rem">➜</span>';
+    if(e.picNew&&e.picNew!=='(removed)') html+='<div style="text-align:center"><img src="'+esc(e.picNew)+'" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'"><div style="font-size:.5rem;color:var(--mute);margin-top:2px">After</div></div>';
+    else html+='<span style="font-size:.5rem;color:var(--mute)">(removed)</span>';
+    html+='</div>';
+    html+='</div>';
+  }
+  // [v1.7.4] User icon change
+  if(type==='usericon'){
+    html+='<div class="log-detail">';
+    html+='<div style="display:flex;gap:10px;align-items:center;padding:6px 0">';
+    if(e.iconOld&&e.iconOld!=='(none)') html+='<div style="text-align:center"><img src="'+esc(e.iconOld)+'" referrerpolicy="no-referrer" style="width:32px;height:32px;border-radius:4px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'"><div style="font-size:.5rem;color:var(--mute);margin-top:2px">Before</div></div>';
+    html+='<span style="color:var(--purple);font-size:.9rem">➜</span>';
+    if(e.iconNew&&e.iconNew!=='(removed)') html+='<div style="text-align:center"><img src="'+esc(e.iconNew)+'" referrerpolicy="no-referrer" style="width:32px;height:32px;border-radius:4px;object-fit:cover;border:1px solid var(--border)" onerror="this.style.display=\'none\'"><div style="font-size:.5rem;color:var(--mute);margin-top:2px">After</div></div>';
+    else html+='<span style="font-size:.5rem;color:var(--mute)">(removed)</span>';
+    html+='</div>';
+    html+='</div>';
+  }
+  // [v1.7.4] Bio links change
+  if(type==='biolinks'){
+    html+='<div class="log-detail">';
+    if(e.linksAdded&&e.linksAdded.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Added</span><span class="log-detail-val" style="color:var(--green);font-size:.5rem">'+e.linksAdded.map(function(l){return esc(l);}).join('<br>')+'</span></div>'; }
+    if(e.linksRemoved&&e.linksRemoved.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Removed</span><span class="log-detail-val" style="color:var(--red);font-size:.5rem;text-decoration:line-through">'+e.linksRemoved.map(function(l){return esc(l);}).join('<br>')+'</span></div>'; }
+    html+='</div>';
+  }
+  // [v1.7.4] Avatar copy permission change
+  if(type==='avatarcopy'){
+    html+='<div class="log-detail">';
+    html+='<div class="log-status-change">';
+    html+='<span class="log-status-old">'+(e.copyOld?'Allowed':'Blocked')+'</span>';
+    html+='<span class="log-status-arrow">➜</span>';
+    html+='<span class="log-status-new">'+(e.copyNew?'Allowed':'Blocked')+'</span>';
+    html+='</div>';
+    html+='</div>';
+  }
+  // [v1.7.4] State change
+  if(type==='statechange'){
+    html+='<div class="log-detail">';
+    html+='<div class="log-status-change">';
+    html+='<span class="log-status-old">'+esc(e.stateOld||'')+'</span>';
+    html+='<span class="log-status-arrow">➜</span>';
+    html+='<span class="log-status-new">'+esc(e.stateNew||'')+'</span>';
+    html+='</div>';
+    html+='</div>';
+  }
+  // [v1.7.4] Group membership change
+  if(type==='groupchange'){
+    html+='<div class="log-detail">';
+    if(e.groupsAdded&&e.groupsAdded.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Joined</span><span class="log-detail-val" style="color:var(--green);font-size:.5rem">'+e.groupsAdded.map(function(g){return esc(g.replace('group_',''));}).join(', ')+'</span></div>'; }
+    if(e.groupsRemoved&&e.groupsRemoved.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Left</span><span class="log-detail-val" style="color:var(--red);font-size:.5rem">'+e.groupsRemoved.map(function(g){return esc(g.replace('group_',''));}).join(', ')+'</span></div>'; }
+    html+='</div>';
+  }
+  // [v1.7.4] Traveling
+  if(type==='traveling'){
+    html+='<div class="log-detail">';
+    html+='<div class="log-detail-row"><span class="log-detail-label">Event</span><span class="log-detail-val" style="color:var(--amber)">In transit between worlds</span></div>';
+    if(e.travelDest) html+='<div class="log-detail-row"><span class="log-detail-label">Destination</span><span class="log-detail-val" style="font-size:.5rem;color:var(--mute)">'+esc(e.travelDest)+'</span></div>';
+    html+='</div>';
+  }
+  if(type==='arrived'){
+    html+='<div class="log-detail">';
+    html+='<div class="log-detail-row"><span class="log-detail-label">Event</span><span class="log-detail-val" style="color:var(--green)">Arrived at destination</span></div>';
+    html+='</div>';
+  }
+
   // [v1.7.2] Snapshot — show platform, status, status message
   if(type==='snapshot'){
     html+='<div class="log-detail">';
