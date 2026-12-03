@@ -1,0 +1,40 @@
+{
+  "rules": {
+    "sc7": {
+      "sessions": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null"
+        }
+      },
+      "discord-users": {
+        "$discordId": {
+          ".read": "auth != null && auth.token.email != null",
+          ".write": "auth != null && auth.token.email != null"
+        }
+      },
+      "pending2fa": {
+        "$discordId": {
+          ".read": "auth != null && auth.token.email != null",
+          ".write": "auth != null && auth.token.email != null"
+        }
+      },
+      "dev-codes": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email != null"
+      },
+      "bans": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email != null"
+      },
+      "logs": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      },
+      "activity": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

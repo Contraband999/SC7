@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.4</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.5</div>
     </div>
 
     <!-- Credential form -->
@@ -1537,7 +1537,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.7.4</span>
+        <span class="ver-tag">v1.7.5</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1643,7 +1643,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.4</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.5</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1654,7 +1654,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.7.4<br>
+      SC7 Activity Logger &bull; v1.7.5<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1675,7 +1675,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.7.4</span>
+        <span class="ver-tag">v1.7.5</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1986,7 +1986,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.7.4';
+var SC7_VERSION = '1.7.5';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -2048,18 +2048,18 @@ var _bgTrackingOn = true;
 try{ var _btVal = localStorage.getItem('sc7_bgtrack'); if(_btVal==='0') _bgTrackingOn = false; else if(_btVal===null) _bgTrackingOn = true; }catch(e){}
 
 function syncBgSession(){
-  if(!authConfigured() || !_authUid || !_me || !_authCookie) return Promise.resolve();
-  return ensureAnonAuth().then(function(){
-    return fetch(fbUrl('sc7/sessions/'+_authUid), {
-      method:'PUT', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({vrcCookie:_authCookie, vrcUserId:_me.id, savedAt:new Date().toISOString()})
-    });
+  if(!_authUid || !_me || !_authCookie) return Promise.resolve();
+  // [v1.7.5] Send cookie to worker instead of Firebase — keeps it server-side only
+  return fetch(WORKER_URL+'/bg-session', {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({uid:_authUid, vrcCookie:_authCookie, vrcUserId:_me.id})
   }).catch(function(){});
 }
 function clearBgSession(){
-  if(!authConfigured() || !_authUid) return Promise.resolve();
-  return ensureAnonAuth().then(function(){
-    return fetch(fbUrl('sc7/sessions/'+_authUid), {method:'DELETE'});
+  if(!_authUid) return Promise.resolve();
+  return fetch(WORKER_URL+'/bg-session', {
+    method:'DELETE', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({uid:_authUid})
   }).catch(function(){});
 }
 function updateBgBtn(){
@@ -2068,7 +2068,7 @@ function updateBgBtn(){
   btn.textContent = 'Background: ' + (_bgTrackingOn ? 'On' : 'Off');
   btn.classList.toggle('bg-on', _bgTrackingOn);
 }
-var OP_CODE = '0653';
+// [v1.7.5] Operator code verified server-side — no longer hardcoded here
 
 // ══ DEVICE FINGERPRINTING (ported from SC6) ══
 // [CHANGE — DEVICE FINGERPRINT] Persistent device tag + full device info capture
@@ -2775,19 +2775,19 @@ function detectChanges(friends){
       logAndCount(f.id, {icon:'✏️', type:'namechange', text:'Name: '+prevName+' → '+dname, nameOld:prevName, nameNew:dname, ts:ts});
     }
 
-    // [v1.7.4] Track profile picture changes
+    // [v1.7.5] Track profile picture changes
     var prevPic = prev.profilePic||'';
     if(prevPic!==profPic && (profPic || prevPic)){
       logAndCount(f.id, {icon:'🖼️', type:'profilepic', text:'Profile picture '+(profPic?'changed':'removed'), picOld:prevPic||'(none)', picNew:profPic||'(removed)', ts:ts});
     }
 
-    // [v1.7.4] Track user icon changes
+    // [v1.7.5] Track user icon changes
     var prevIcon = prev.userIcon||'';
     if(prevIcon!==uIcon && (uIcon || prevIcon)){
       logAndCount(f.id, {icon:'🏷️', type:'usericon', text:'User icon '+(uIcon?'changed':'removed'), iconOld:prevIcon||'(none)', iconNew:uIcon||'(removed)', ts:ts});
     }
 
-    // [v1.7.4] Track bio links changes
+    // [v1.7.5] Track bio links changes
     var prevLinks = prev.bioLinks||[];
     var linksChanged = prevLinks.length!==bioLinks.length || prevLinks.some(function(l,i){ return l!==bioLinks[i]; });
     if(linksChanged && (bioLinks.length||prevLinks.length)){
@@ -2796,18 +2796,18 @@ function detectChanges(friends){
       logAndCount(f.id, {icon:'🔗', type:'biolinks', text:'Bio links updated'+(added.length?' (+'+added.length+')':'')+(removed.length?' (-'+removed.length+')':''), linksOld:prevLinks, linksNew:bioLinks, linksAdded:added, linksRemoved:removed, ts:ts});
     }
 
-    // [v1.7.4] Track avatar copying permission changes
+    // [v1.7.5] Track avatar copying permission changes
     if(prev.allowCopy!==undefined && allowCopy!==undefined && prev.allowCopy!==allowCopy){
       logAndCount(f.id, {icon:'📋', type:'avatarcopy', text:'Avatar copying '+(allowCopy?'enabled':'disabled'), copyOld:prev.allowCopy, copyNew:allowCopy, ts:ts});
     }
 
-    // [v1.7.4] Track state changes (online/active/etc)
+    // [v1.7.5] Track state changes (online/active/etc)
     var prevState = prev.state||'';
     if(prevState && fState && prevState!==fState){
       logAndCount(f.id, {icon:'⚡', type:'statechange', text:'State: '+prevState+' → '+fState, stateOld:prevState, stateNew:fState, ts:ts});
     }
 
-    // [v1.7.4] Track group membership changes (group_ tags)
+    // [v1.7.5] Track group membership changes (group_ tags)
     var prevGroups = prev.groupTags||[];
     var groupsChanged = prevGroups.length!==groupTags.length || prevGroups.some(function(g,i){ return g!==groupTags[i]; });
     if(groupsChanged && (groupTags.length||prevGroups.length)){
@@ -2818,7 +2818,7 @@ function detectChanges(friends){
       }
     }
 
-    // [v1.7.4] Track traveling state
+    // [v1.7.5] Track traveling state
     var prevTraveling = prev.traveling||'';
     if(prevTraveling!==traveling){
       if(traveling && !prevTraveling){
@@ -2859,7 +2859,7 @@ function detectChanges(friends){
 
     if(nowOnline && prev.location!==loc){
       var job = resolveLocation(loc).then(function(resolved){
-        // [v1.7.4] Detect same-world instance change vs different world
+        // [v1.7.5] Detect same-world instance change vs different world
         var sameWorld = prev.resolved && !prev.resolved.special && !resolved.special && prev.resolved.worldId === resolved.worldId;
         var isGroupInstance = !!(resolved.groupId);
         if(sameWorld){
@@ -2879,7 +2879,7 @@ function detectChanges(friends){
             var mates = companionsAt(friends, loc, f.id);
             var withTxt = mates.length ? ' — with '+mates.map(function(m){return m.name;}).join(', ') : '';
             var joinText = 'Joined '+resolved.label+withTxt;
-            // [v1.7.4] Note if they created a group instance
+            // [v1.7.5] Note if they created a group instance
             if(isGroupInstance){
               joinText = 'Joined '+resolved.label+' (group: '+resolved.groupName+')'+withTxt;
             }
@@ -3731,7 +3731,7 @@ function buildLogDetail(e, entries, idx){
     html+='</div>';
     html+='</div>';
   }
-  // [v1.7.4] Instance change — show old/new instance, type change, group info
+  // [v1.7.5] Instance change — show old/new instance, type change, group info
   if(type==='instancechange'){
     html+='<div class="log-detail">';
     if(e.world) html+='<div class="log-detail-row"><span class="log-detail-label">World</span><span class="log-detail-val"><span class="ld-world-name" style="cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showWorldDetail(\''+esc(e.world.id||'')+'\')">'+esc(e.world.name||'?')+'</span></span></div>';
@@ -3741,7 +3741,7 @@ function buildLogDetail(e, entries, idx){
     if(e.groupNew&&e.groupNew.name) html+='<div class="log-detail-row"><span class="log-detail-label">'+(e.isGroupCreate?'Created Group':'New Group')+'</span><span class="log-detail-val" style="color:'+(e.isGroupCreate?'var(--green)':'var(--fg)')+'">'+esc(e.groupNew.name)+'</span></div>';
     html+='</div>';
   }
-  // [v1.7.4] Profile picture change
+  // [v1.7.5] Profile picture change
   if(type==='profilepic'){
     html+='<div class="log-detail">';
     html+='<div style="display:flex;gap:10px;align-items:center;padding:6px 0">';
@@ -3752,7 +3752,7 @@ function buildLogDetail(e, entries, idx){
     html+='</div>';
     html+='</div>';
   }
-  // [v1.7.4] User icon change
+  // [v1.7.5] User icon change
   if(type==='usericon'){
     html+='<div class="log-detail">';
     html+='<div style="display:flex;gap:10px;align-items:center;padding:6px 0">';
@@ -3763,14 +3763,14 @@ function buildLogDetail(e, entries, idx){
     html+='</div>';
     html+='</div>';
   }
-  // [v1.7.4] Bio links change
+  // [v1.7.5] Bio links change
   if(type==='biolinks'){
     html+='<div class="log-detail">';
     if(e.linksAdded&&e.linksAdded.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Added</span><span class="log-detail-val" style="color:var(--green);font-size:.5rem">'+e.linksAdded.map(function(l){return esc(l);}).join('<br>')+'</span></div>'; }
     if(e.linksRemoved&&e.linksRemoved.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Removed</span><span class="log-detail-val" style="color:var(--red);font-size:.5rem;text-decoration:line-through">'+e.linksRemoved.map(function(l){return esc(l);}).join('<br>')+'</span></div>'; }
     html+='</div>';
   }
-  // [v1.7.4] Avatar copy permission change
+  // [v1.7.5] Avatar copy permission change
   if(type==='avatarcopy'){
     html+='<div class="log-detail">';
     html+='<div class="log-status-change">';
@@ -3780,7 +3780,7 @@ function buildLogDetail(e, entries, idx){
     html+='</div>';
     html+='</div>';
   }
-  // [v1.7.4] State change
+  // [v1.7.5] State change
   if(type==='statechange'){
     html+='<div class="log-detail">';
     html+='<div class="log-status-change">';
@@ -3790,14 +3790,14 @@ function buildLogDetail(e, entries, idx){
     html+='</div>';
     html+='</div>';
   }
-  // [v1.7.4] Group membership change
+  // [v1.7.5] Group membership change
   if(type==='groupchange'){
     html+='<div class="log-detail">';
     if(e.groupsAdded&&e.groupsAdded.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Joined</span><span class="log-detail-val" style="color:var(--green);font-size:.5rem">'+e.groupsAdded.map(function(g){return esc(g.replace('group_',''));}).join(', ')+'</span></div>'; }
     if(e.groupsRemoved&&e.groupsRemoved.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Left</span><span class="log-detail-val" style="color:var(--red);font-size:.5rem">'+e.groupsRemoved.map(function(g){return esc(g.replace('group_',''));}).join(', ')+'</span></div>'; }
     html+='</div>';
   }
-  // [v1.7.4] Traveling
+  // [v1.7.5] Traveling
   if(type==='traveling'){
     html+='<div class="log-detail">';
     html+='<div class="log-detail-row"><span class="log-detail-label">Event</span><span class="log-detail-val" style="color:var(--amber)">In transit between worlds</span></div>';
@@ -4014,16 +4014,28 @@ document.getElementById('opToggle').addEventListener('click', function(){
 document.getElementById('opLoginBtn').addEventListener('click', function(){
   var code = document.getElementById('opCodeInput').value.trim();
   var err = document.getElementById('opErr');
+  var btn = document.getElementById('opLoginBtn');
   if(!code){ err.textContent='Enter operator code.'; err.style.display='block'; return; }
-  if(code===OP_CODE){
-    err.style.display='none';
-    document.getElementById('opCodeInput').value='';
-    openOpView();
-  } else {
-    err.textContent='Incorrect operator code.'; err.style.display='block';
-    document.getElementById('opCodeInput').classList.add('shake');
-    setTimeout(function(){ document.getElementById('opCodeInput').classList.remove('shake'); }, 600);
-  }
+  // [v1.7.5] Verify operator code server-side
+  btn.disabled=true;
+  fetch(WORKER_URL+'/verify-op', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({code:code})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    btn.disabled=false;
+    if(d.valid){
+      err.style.display='none';
+      document.getElementById('opCodeInput').value='';
+      openOpView();
+    } else {
+      err.textContent='Incorrect operator code.'; err.style.display='block';
+      document.getElementById('opCodeInput').classList.add('shake');
+      setTimeout(function(){ document.getElementById('opCodeInput').classList.remove('shake'); }, 600);
+    }
+  }).catch(function(){
+    btn.disabled=false;
+    err.textContent='Could not verify — try again.'; err.style.display='block';
+  });
 });
 document.getElementById('opCodeInput').addEventListener('keydown', function(e){
   if(e.key==='Enter') document.getElementById('opLoginBtn').click();
@@ -4134,10 +4146,7 @@ function onLoginOk(userData){
   _me=userData;
   try{
     localStorage.setItem('sc7_cookie',_authCookie);
-    // [v1.5.0] Save credentials for auto-relogin when cookie expires
-    if(_pendingUser&&_pendingPass){
-      localStorage.setItem('sc7_cred', btoa(unescape(encodeURIComponent(_pendingUser+'::'+_pendingPass))));
-    }
+    // [v1.7.5] Credentials no longer stored — only cookie persists
   }catch(e){}
   document.getElementById('accessView').style.display='none';
   document.getElementById('loginView').style.display='none';
@@ -4216,7 +4225,7 @@ function doSignOut(){
   _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _todayN=0;
   _pendingUser=''; _pendingPass='';
   clearTimeout(_pollTimer);
-  try{ localStorage.removeItem('sc7_cookie'); localStorage.removeItem('sc7_cred'); }catch(e){}
+  try{ localStorage.removeItem('sc7_cookie'); }catch(e){}
   document.getElementById('appView').style.display='none';
   document.getElementById('accessView').style.display='flex';
   document.getElementById('accessView').style.flexDirection='column';
@@ -5017,38 +5026,13 @@ loadOpData = function(){ _origLoadOpData(); loadOpBans(); loadOpComms(); loadOpC
 ensureAnonAuth();
 // [v1.2.2] Check kill switch on page load
 checkDisabled();
-// [v1.5.0] Auto-relogin helper
-function tryAutoRelogin(){
-  var cred='';
-  try{ cred=localStorage.getItem('sc7_cred')||''; }catch(e){}
-  if(!cred) return;
-  try{
-    var decoded = decodeURIComponent(escape(atob(cred)));
-    var sep = decoded.indexOf('::');
-    if(sep<0) return;
-    var u = decoded.substring(0,sep);
-    var p = decoded.substring(sep+2);
-    _pendingUser=u; _pendingPass=p;
-    apiLogin(u,p).then(function(res){
-      if(res.status===200&&res.data&&res.data.id){
-        onLoginOk(res.data);
-      } else if(res.status===200&&res.data&&res.data.requiresTwoFactorAuth){
-        // Needs 2FA — can't auto-login, show login screen
-        try{ localStorage.removeItem('sc7_cred'); localStorage.removeItem('sc7_cookie'); }catch(e){}
-      } else {
-        try{ localStorage.removeItem('sc7_cred'); localStorage.removeItem('sc7_cookie'); }catch(e){}
-      }
-    }).catch(function(){});
-  }catch(e){}
-}
+// [v1.7.5] Session restore from cookie only — no plaintext passwords stored
+// Clean up any legacy stored credentials from older versions
+try{ localStorage.removeItem('sc7_cred'); }catch(e){}
 (function(){
   var saved='';
   try{ saved=localStorage.getItem('sc7_cookie')||''; }catch(e){}
-  if(!saved){
-    // No cookie but maybe have saved creds — try auto-relogin
-    tryAutoRelogin();
-    return;
-  }
+  if(!saved) return;
   _authCookie=saved;
   apiGetMe().then(function(r){
     if(r.status===200&&r.data&&r.data.id){
@@ -5056,10 +5040,9 @@ function tryAutoRelogin(){
     } else {
       _authCookie='';
       try{ localStorage.removeItem('sc7_cookie'); }catch(e){}
-      // Cookie expired — try auto-relogin with saved creds
-      tryAutoRelogin();
+      // Cookie expired — user needs to re-login
     }
-  }).catch(function(){ _authCookie=''; tryAutoRelogin(); });
+  }).catch(function(){ _authCookie=''; });
 })();
 // ══════════════════════════════════════════════════════════
 // [v1.5.0] NEW FEATURES
@@ -5737,7 +5720,7 @@ onLoginOk = function(userData){
       overlay.innerHTML='<div class="banned-icon">🚫</div><div class="banned-title">ACCESS DENIED</div><div class="banned-sub">Your account <strong>'+esc(userData.displayName)+'</strong> has been banned from SC7.'+(banned.reason?' <br><br>Reason: <em>'+esc(banned.reason)+'</em>':'')+'</div>';
       document.body.appendChild(overlay);
       _authCookie=''; _me=null;
-      try{ localStorage.removeItem('sc7_cookie'); localStorage.removeItem('sc7_cred'); }catch(e){}
+      try{ localStorage.removeItem('sc7_cookie'); }catch(e){}
     } else {
       _origOnLoginOk(userData);
     }

@@ -24,7 +24,7 @@
 // Deploy at: dash.cloudflare.com → Workers & Pages → Create Worker
 // Bind to a route, then set SC7_WORKER_URL in index.html to match.
 
-const SC7_VERSION = '1.1.1';
+const SC7_VERSION = '1.2.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
 const USER_AGENT = 'SC7-ActivityLogger/1.0.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com'; // must match FIREBASE_BASE in index.html
@@ -77,6 +77,50 @@ export default {
         return jsonResp({ ok: dcResp.ok, status: dcResp.status });
       } catch (e) {
         return jsonResp({ error: 'Discord proxy failed: ' + e.message }, 500);
+      }
+    }
+
+    // [v1.7.4] Background session sync — cookie stored server-side only
+    if (url.pathname === '/bg-session') {
+      if (request.method === 'PUT') {
+        try {
+          const body = await request.json();
+          if (!body.vrcUserId) return jsonResp({ error: 'Missing vrcUserId' }, 400);
+          const idToken = await serverSignIn(env);
+          await fbPut('sc7/sessions/' + body.uid, idToken, {
+            vrcCookie: body.vrcCookie || '',
+            vrcUserId: body.vrcUserId,
+            savedAt: new Date().toISOString()
+          });
+          return jsonResp({ ok: true });
+        } catch (e) {
+          return jsonResp({ error: 'Session sync failed: ' + e.message }, 500);
+        }
+      }
+      if (request.method === 'DELETE') {
+        try {
+          const body = await request.json().catch(function(){ return {}; });
+          if (!body.uid) return jsonResp({ error: 'Missing uid' }, 400);
+          const idToken = await serverSignIn(env);
+          await fbDelete('sc7/sessions/' + body.uid, idToken);
+          return jsonResp({ ok: true });
+        } catch (e) {
+          return jsonResp({ error: 'Session clear failed: ' + e.message }, 500);
+        }
+      }
+      return jsonResp({ error: 'PUT or DELETE only' }, 405);
+    }
+
+    // [v1.7.4] Operator code verification — checked server-side
+    if (url.pathname === '/verify-op') {
+      if (request.method !== 'POST') return jsonResp({ error: 'POST only' }, 405);
+      try {
+        const body = await request.json();
+        const opCode = env.OP_CODE || '';
+        if (!opCode) return jsonResp({ error: 'Operator code not configured' }, 500);
+        return jsonResp({ valid: body.code === opCode });
+      } catch (e) {
+        return jsonResp({ error: 'Verification failed' }, 500);
       }
     }
 

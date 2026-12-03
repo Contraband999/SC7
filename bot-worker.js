@@ -31,7 +31,7 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.3.1';
+const BOT_VERSION = '2.3.2';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
 const USER_AGENT = 'SC7-DiscordBot/2.2.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
@@ -165,6 +165,15 @@ const COMMANDS = [
     name: 'status',
     description: 'SC7 system status and bot info',
   },
+  {
+    name: 'oplogin',
+    description: 'Operator login — unlock admin commands',
+    options: [{ name: 'code', description: 'Operator access code', type: 3, required: true }],
+  },
+  {
+    name: 'oplogout',
+    description: 'End your operator session',
+  },
 ];
 
 // ── Ed25519 signature verification ──
@@ -230,6 +239,7 @@ async function fetchWithTimeout(url, options = {}, timeout = VRC_TIMEOUT) {
 // ── VRChat auth (per Discord user) ──
 // In-memory session cache: { discordUserId: { cookie, expiry } }
 const _vrcSessions = {};
+const _opSessions = {}; // [v2.3.2] Operator sessions — { discordUserId: { expiry: timestamp } }
 
 // Extract the auth cookie from VRChat response headers
 // Cloudflare Workers: headers.getSetCookie() returns array, headers.get('Set-Cookie') joins with ', '
@@ -287,16 +297,17 @@ async function clearPending2FA(discordUserId) {
   await fbDelete('sc7/pending2fa/' + discordUserId);
 }
 
+// [v2.3.2] No passwords stored — only cookie + username for display
 async function getVrcCreds(discordUserId) {
   const creds = await fbGet('sc7/discord-users/' + discordUserId);
-  if (!creds || !creds.username || !creds.password) return null;
+  if (!creds || !creds.username) return null;
   return creds;
 }
 
 async function saveVrcCreds(discordUserId, username, password, authCookie) {
+  // [v2.3.2] SECURITY: Never store password — only username + cookie
   const data = {
     username,
-    password,
     linkedAt: new Date().toISOString(),
   };
   if (authCookie) data.authCookie = authCookie;
@@ -304,7 +315,7 @@ async function saveVrcCreds(discordUserId, username, password, authCookie) {
 }
 
 async function saveVrcCookie(discordUserId, authCookie) {
-  // Update just the cookie without overwriting creds
+  // Update just the cookie without overwriting other data
   await fbPut('sc7/discord-users/' + discordUserId + '/authCookie', authCookie);
 }
 
@@ -335,39 +346,11 @@ async function vrcLogin(discordUserId) {
           return creds.authCookie;
         }
       }
-    } catch (e) { /* cookie expired or invalid — fall through to Basic auth */ }
+    } catch (e) { /* cookie expired or invalid */ }
   }
 
-  // 4. Fall back to Basic auth (username + password)
-  if (!creds.username || !creds.password) {
-    throw new Error('Your session expired. Use `/login` or `/session` to re-authenticate.');
-  }
-
-  const authStr = b64Encode(creds.username + ':' + creds.password);
-  const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Authorization: 'Basic ' + authStr,
-      Accept: 'application/json',
-    },
-  });
-
-  const data = await r.json();
-
-  if (data.requiresTwoFactorAuth) {
-    throw new Error('Your VRChat session expired and requires 2FA verification. Use `/login` to re-authenticate, then `/verify` with the code.');
-  }
-
-  if (r.status !== 200) {
-    const errMsg = data.error ? data.error.message || data.error : (data.message || 'Unknown');
-    throw new Error('VRC login failed: ' + errMsg + '. Use `/login` or `/session` to re-authenticate.');
-  }
-
-  const cookie = extractAuthCookie(r);
-  _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
-  // Persist the new cookie
-  await saveVrcCookie(discordUserId, cookie);
-  return cookie;
+  // 4. [v2.3.2] No password fallback — session expired, must re-login
+  throw new Error('Your VRChat session has expired. Use `/login` or `/session` to re-authenticate.');
 }
 
 async function vrcFetch(path, cookie) {
@@ -516,16 +499,25 @@ async function handleCommand(interaction, env) {
   }
 
   // Rate limit check (exempt help/status/whoami)
-  if (!['help', 'status', 'whoami'].includes(name)) {
+  if (!['help', 'status', 'whoami', 'oplogin', 'oplogout'].includes(name)) {
     if (!checkRateLimit(discordUserId)) {
       return ephemeralReply(null, [embed('⏳ Slow Down', 'Please wait a few seconds between commands.', 0xfbbf24)]);
     }
   }
 
   try {
+    // [v2.3.2] Operator gate — block admin commands for non-operators
+    if (OP_COMMANDS.has(name) && !isOperator(discordUserId)) {
+      return ephemeralReply(null, [embed('🔒 Operator Required', 'This command requires operator access.\n\nUse `/oplogin <code>` to authenticate.', 0xfbbf24)]);
+    }
+
     switch (name) {
       case 'help':
-        return cmdHelp(isGuild);
+        return cmdHelp(isGuild, discordUserId);
+      case 'oplogin':
+        return cmdOpLogin(discordUserId, opts.code, env);
+      case 'oplogout':
+        return cmdOpLogout(discordUserId);
       case 'login':
         return await cmdLogin(discordUserId, opts.username, opts.password);
       case 'logout':
@@ -579,8 +571,32 @@ async function handleCommand(interaction, env) {
   }
 }
 
+// ── [v2.3.2] Operator authentication ──
+const OP_COMMANDS = new Set(['codes', 'addcode', 'removecode', 'bans', 'ban', 'unban', 'logs', 'sessions']);
+
+function isOperator(discordUserId) {
+  const s = _opSessions[discordUserId];
+  if (!s) return false;
+  if (Date.now() > s.expiry) { delete _opSessions[discordUserId]; return false; }
+  return true;
+}
+
+function cmdOpLogin(discordUserId, code, env) {
+  const opCode = env.OP_CODE || '';
+  if (!opCode) return ephemeralReply(null, [embed('❌ Error', 'Operator code not configured on the server.', 0xff4444)]);
+  if (code !== opCode) return ephemeralReply(null, [embed('❌ Access Denied', 'Invalid operator code.', 0xff4444)]);
+  // 4 hour session
+  _opSessions[discordUserId] = { expiry: Date.now() + 4 * 3600000 };
+  return ephemeralReply(null, [embed('🔓 Operator Access Granted', 'You now have access to admin commands for **4 hours**.\n\nUse `/help` to see operator commands.\nUse `/oplogout` to end your session early.', 0x4eff8a)]);
+}
+
+function cmdOpLogout(discordUserId) {
+  delete _opSessions[discordUserId];
+  return ephemeralReply(null, [embed('🔒 Operator Session Ended', 'Admin commands are now locked. Use `/oplogin` to access them again.', 0xfbbf24)]);
+}
+
 // /help — context-aware: in servers it tells people to DM, in DMs it shows full command list
-function cmdHelp(isGuild) {
+function cmdHelp(isGuild, discordUserId) {
   // In a server: just tell them to DM the bot
   if (isGuild) {
     return ephemeralReply(null, [embed(
@@ -596,13 +612,13 @@ function cmdHelp(isGuild) {
   }
 
   // In DMs: show full command list
+  const isOp = isOperator(discordUserId);
   const sections = [
     {
       name: '🔐 Account',
       value: [
         '`/login` — Link your VRChat account',
         '`/verify <code>` — Complete 2FA verification',
-        '`/relogin` — Retry login after confirming email',
         '`/session <cookie>` — Link via browser cookie (if login is blocked)',
         '`/logout` — Unlink your VRChat account',
         '`/whoami` — Check your linked account',
@@ -625,7 +641,19 @@ function cmdHelp(isGuild) {
       ].join('\n'),
     },
     {
-      name: '🔑 Codes & Moderation',
+      name: '🛠️ General',
+      value: [
+        '`/status` — Bot & system info',
+        '`/help` — This message',
+        '`/oplogin <code>` — Operator login',
+      ].join('\n'),
+    },
+  ];
+
+  // Show operator commands only if authenticated
+  if (isOp) {
+    sections.push({
+      name: '🔑 Operator — Codes & Moderation',
       value: [
         '`/codes` — List dev codes',
         '`/addcode <code> <nick>` — Add a code',
@@ -634,17 +662,16 @@ function cmdHelp(isGuild) {
         '`/ban <fp> [reason]` — Ban a device',
         '`/unban <fp>` — Unban a device',
       ].join('\n'),
-    },
-    {
-      name: '🛠️ System',
+    });
+    sections.push({
+      name: '🔧 Operator — System',
       value: [
         '`/logs [count]` — Recent logs',
         '`/sessions` — Active sessions',
-        '`/status` — Bot & system info',
-        '`/help` — This message',
+        '`/oplogout` — End operator session',
       ].join('\n'),
-    },
-  ];
+    });
+  }
 
   const e = embed(
     '📖 SC7 Bot Commands',
@@ -676,8 +703,8 @@ async function cmdLogin(discordUserId, username, password) {
       // Store pending state in Firebase so /verify works even after worker restart
       await savePending2FA(discordUserId, cookie, username);
 
-      // Save creds now (they're valid, just need 2FA)
-      await saveVrcCreds(discordUserId, username, password);
+      // Save username now (valid, just needs 2FA) — no password stored
+      await saveVrcCreds(discordUserId, username, null);
       delete _vrcSessions[discordUserId];
 
       // Figure out which 2FA methods are available
@@ -700,8 +727,8 @@ async function cmdLogin(discordUserId, username, password) {
 
       // Detect "new location" verification emails
       if (errLower.includes('new location') || errLower.includes('unusual location') || errLower.includes('verify your email') || errLower.includes('check your email') || errLower.includes('email verification')) {
-        // Save creds so /relogin can retry
-        await saveVrcCreds(discordUserId, username, password);
+        // Save username so /relogin can retry — no password stored
+        await saveVrcCreds(discordUserId, username, null);
         return ephemeralReply(null, [embed(
           '📧 Email Verification Required',
           'VRChat detected a login from a **new location** and sent a confirmation email.\n\n' +
@@ -734,7 +761,7 @@ async function cmdLogin(discordUserId, username, password) {
 
     // Success without 2FA
     const cookie = extractAuthCookie(r);
-    await saveVrcCreds(discordUserId, username, password, cookie);
+    await saveVrcCreds(discordUserId, username, null, cookie);
     _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
     await clearPending2FA(discordUserId);
 
@@ -809,89 +836,16 @@ async function cmdVerify(discordUserId, code) {
   }
 }
 
-// /relogin — retry login after confirming VRChat's "new location" email
+// [v2.3.2] /relogin — deprecated, passwords no longer stored
 async function cmdRelogin(discordUserId) {
   if (!discordUserId) return ephemeralReply(null, [embed('❌ Error', 'Could not identify your Discord account.', 0xff4444)]);
-
-  // Get saved creds from Firebase
-  const creds = await getVrcCreds(discordUserId);
-  if (!creds || !creds.username || !creds.password) {
-    return ephemeralReply(null, [embed('❌ No Saved Credentials', 'No saved login found. Use `/login` first.', 0xff4444)]);
-  }
-
-  try {
-    const authStr = b64Encode(creds.username + ':' + creds.password);
-    const r = await fetchWithTimeout(VRC_BASE + '/auth/user', {
-      headers: { 'User-Agent': USER_AGENT, Authorization: 'Basic ' + authStr, Accept: 'application/json' },
-    });
-
-    const data = await r.json();
-
-    // 2FA required
-    if (data.requiresTwoFactorAuth) {
-      const cookie = extractAuthCookie(r);
-      if (!cookie) {
-        return ephemeralReply(null, [embed('❌ Login Error', 'VRChat did not return a session cookie. Try again or use `/session`.', 0xff4444)]);
-      }
-      await savePending2FA(discordUserId, cookie, creds.username);
-
-      const methods = data.requiresTwoFactorAuth || [];
-      const hasEmail = methods.includes('emailOtp');
-      const hasTotp = methods.includes('totp');
-      let instructions = '**' + creds.username + '** requires two-factor authentication.\n\n';
-      if (hasEmail) instructions += '📧 A verification code has been sent to your email.\n';
-      if (hasTotp) instructions += '🔑 Use the code from your authenticator app.\n';
-      instructions += '\nUse `/verify <code>` to complete login.\n\n⏱️ You have **10 minutes** before the code expires.';
-
-      return ephemeralReply(null, [embed('🔐 Verification Required', instructions, 0xfbbf24)]);
-    }
-
-    if (r.status !== 200) {
-      const errMsg = data.error ? (data.error.message || JSON.stringify(data.error)) : (data.message || 'Unknown error');
-      const errLower = errMsg.toLowerCase();
-
-      if (errLower.includes('new location') || errLower.includes('unusual location') || errLower.includes('verify your email') || errLower.includes('check your email')) {
-        return ephemeralReply(null, [embed(
-          '📧 Still Needs Verification',
-          'VRChat is still asking for email confirmation.\n\n' +
-          '**Make sure you:**\n' +
-          '1️⃣ Clicked the link in the **latest** email (check spam too)\n' +
-          '2️⃣ Waited at least **30 seconds** after clicking\n' +
-          '3️⃣ Then try `/relogin` again\n\n' +
-          '💡 *If this keeps failing, use `/session` with your browser cookie instead.*',
-          0xfbbf24
-        )]);
-      }
-
-      if (errLower.includes('too many') || errLower.includes('rate limit')) {
-        return ephemeralReply(null, [embed(
-          '🚫 Too Many Attempts',
-          'VRChat blocked further login attempts temporarily.\n\n' +
-          '⏳ Wait **15–30 minutes** then try `/relogin` again.\n' +
-          '🌐 Or use `/session` with your browser cookie to bypass this completely.',
-          0xff6b6b
-        )]);
-      }
-
-      return ephemeralReply(null, [embed('❌ Login Failed', 'VRChat says: **' + errMsg + '**\n\nTry `/login` again or use `/session`.', 0xff4444)]);
-    }
-
-    // Success!
-    const cookie = extractAuthCookie(r);
-    await saveVrcCreds(discordUserId, creds.username, creds.password, cookie);
-    _vrcSessions[discordUserId] = { cookie, expiry: Date.now() + 3600000 };
-    await clearPending2FA(discordUserId);
-
-    const displayName = data.displayName || creds.username;
-    return ephemeralReply(null, [embed(
-      '✅ Login Successful',
-      '**' + displayName + '** is now linked!\n\nThe new location was verified and login went through. All VRC commands are ready.\n\n💡 *This message is only visible to you.*',
-      0x4eff8a
-    )]);
-
-  } catch (e) {
-    return ephemeralReply(null, [embed('❌ Error', 'Could not reach VRChat API: ' + e.message, 0xff4444)]);
-  }
+  // Passwords are no longer stored — relogin via stored creds is not possible
+  return ephemeralReply(null, [embed(
+    '🔒 Command Updated',
+    '`/relogin` is no longer available for security reasons — passwords are no longer stored.\n\n' +
+    'Use `/login` to sign in again, or `/session` to paste your browser cookie.',
+    0xfbbf24
+  )]);
 }
 
 // /session — bypass login by pasting auth cookie from browser
