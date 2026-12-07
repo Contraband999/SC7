@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.8</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.9</div>
     </div>
 
     <!-- Credential form -->
@@ -1537,7 +1537,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.7.8</span>
+        <span class="ver-tag">v1.7.9</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1643,7 +1643,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.8</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.9</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1654,7 +1654,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.7.8<br>
+      SC7 Activity Logger &bull; v1.7.9<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1675,7 +1675,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.7.8</span>
+        <span class="ver-tag">v1.7.9</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -7312,8 +7312,9 @@ function updateActivityTicker(friendId, entry){
     var idx;do{idx=Math.floor(Math.random()*msgs.length)}while(idx===lastIdx&&msgs.length>1);lastIdx=idx;
     toast.textContent=msgs[idx];toast.classList.add('show');
     if(timer)clearTimeout(timer);timer=setTimeout(function(){toast.classList.remove('show')},2200);
+    var _who=(function(){var u=navigator.userAgent;var m=u.match(/(?:Chrome|Firefox|Safari|Edge|Opera)\/[\d.]+/);return m?m[0]:'unknown browser'})();
     fetch(FIREBASE_PETS,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({msg:msgs[idx],ts:Date.now(),ua:navigator.userAgent.slice(0,80)})
+      body:JSON.stringify({who:_who,ts:Date.now(),ua:navigator.userAgent.slice(0,80)})
     }).catch(function(){});
   });
 })();
@@ -7334,7 +7335,7 @@ window.opLoadPets=function(){
     list.innerHTML=entries.slice(0,50).map(function(e){
       var time=e.ts?new Date(e.ts).toLocaleString():'?';
       return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)">'
-        +'<span>'+((e.msg||'').replace(/</g,'&lt;'))+'</span>'
+        +'<span>'+((e.who||e.msg||'anonymous').replace(/</g,'&lt;'))+'</span>'
         +'<span style="opacity:.5;font-size:.65rem;white-space:nowrap;margin-left:8px">'+time+'</span></div>';
     }).join('');
     if(entries.length>50)list.innerHTML+='<div style="opacity:.5;text-align:center;padding:6px;font-size:.65rem">showing 50/'+entries.length+'</div>';
