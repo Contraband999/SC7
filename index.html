@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.7</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.8</div>
     </div>
 
     <!-- Credential form -->
@@ -1537,7 +1537,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.7.7</span>
+        <span class="ver-tag">v1.7.8</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1643,7 +1643,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.7</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.8</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1654,7 +1654,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.7.7<br>
+      SC7 Activity Logger &bull; v1.7.8<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1675,7 +1675,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.7.7</span>
+        <span class="ver-tag">v1.7.8</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -7299,6 +7299,14 @@ function updateActivityTicker(friendId, entry){
   document.head.appendChild(sty);
   var btn=document.createElement('button');btn.id='petPuroBtn';btn.innerHTML='🐾 Pet Puro';document.body.appendChild(btn);
   var toast=document.createElement('div');toast.id='puroToast';document.body.appendChild(toast);
+  /* why button */
+  var wb=document.createElement('button');wb.id='petWhyBtn';wb.textContent='why is this a button?';
+  wb.style.cssText='position:fixed;bottom:52px;right:14px;z-index:998;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:2px 7px;font-size:.45rem;color:rgba(255,255,255,.2);cursor:pointer;letter-spacing:.04em;backdrop-filter:blur(6px)';
+  document.body.appendChild(wb);
+  var wt=document.createElement('div');wt.id='petWhyText';wt.style.cssText='display:none;position:fixed;bottom:68px;right:14px;z-index:997;width:280px;max-height:200px;overflow-y:auto;padding:8px 10px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.05);border-radius:8px;backdrop-filter:blur(10px)';
+  wt.innerHTML='<p style="font-size:.38rem;line-height:1.5;color:rgba(255,255,255,.18);font-family:Georgia,serif;text-align:justify;margin:0">One must, in the first instance, acknowledge the profoundly quixotic and indeed sesquipedalian nature of the interrogative now placed before the interlocutor, for the ontological ramifications of a tactile-simulacrum interface element — colloquially denominated a “button” — dedicated to the perfunctory and entirely ceremonial act of bestowing digital affection upon a monochromatic anthropomorphic entity designated “Puro” cannot, by any metric of epistemological rigor, be understated, nor indeed overstated, for both extremities of evaluative magnitude are, in this particular phenomenological context, equally veridical and simultaneously chimerical.<br><br>The provenance of this computational artifact finds its antecedents not in the quotidian annals of software engineering praxis, but rather in the liminal interstices between absurdist philosophical discourse and the recondite machinations of interface design — a discipline which, one might contend with considerable justification, has long since abandoned any pretension toward teleological coherence. The button exists, therefore it was necessitated; it was necessitated, therefore some ineffable concatenation of circumstances, themselves begotten by an antecedent series of equally inscrutable determinations, conspired to render its instantiation not merely desirable but, in the parlance of the scholastic metaphysicians, an apodictic inevitability.<br><br>Consider, if you will, the phenomenological implications of digital palpation. The user, ensconced within the corporeal prison of their mundane existence, extends a phalangeal appendage toward a capacitive or resistive surface, thereby initiating an electromagnetic perturbation that is subsequently transduced into a binary signal, which then propagates through several strata of abstraction — from the hardware interrupt controller to the operating system’s event dispatcher, thence to the browser’s rendering engine, and finally to the JavaScript execution context wherein a callback function, itself an anonymous closure of no particular distinction, executes a series of instructions that culminate in the modification of a Document Object Model node’s textual content. This entire Rube Goldbergian concatenation of electromechanical and computational events — consuming, one estimates, several billion transistor state-changes and approximately fourteen joules of thermal energy dissipated into the ambient atmosphere — produces, in its ultimate terminus, the fleeting apparition of an emoticon accompanied by onomatopoeic text suggesting that an imaginary creature has experienced gratification.<br><br>The sheer preposterousness of this causal chain, when enumerated with such pedantic exactitude, ought to engender in the contemplative observer a sensation not unlike the vertiginous bewilderment experienced by Kierkegaard upon first apprehending the absurdity of the aesthetic mode of existence, or perhaps more analogously, the befuddlement reportedly suffered by Wittgenstein when he endeavored to reconcile his picture theory of meaning with the manifestly unpictureable propositions of ethics and aesthetics. For what picture, pray tell, corresponds to the proposition “one has petted a digital creature and this action has been persisted to a NoSQL database in perpetuity”? The tractarian framework offers no quarter for such flagrant violations of logical atomism.<br><br>It bears mentioning — though one hesitates to belabor what is, to the perspicacious reader, an already self-evident verity — that the chromatic selection of the button itself was not arrived at through any systematic application of color theory, Gestalt principles, or the Munsell chromatic taxonomy, but rather through the altogether more pedestrian methodology of “it looked approximately correct upon cursory inspection.” This cavalier approach to aesthetic determination, far from constituting a deficiency, in fact represents the apotheosis of a design philosophy that one might term “strategic insouciance” — a methodology wherein the deliberate abnegation of deliberation paradoxically produces results of greater authenticity than those achieved through laborious contemplation.<br><br>The persistence layer — that is to say, the mechanism by which each instance of digital palpation is recorded, timestamped, and transmitted to a geographically distributed data store operated by a multinational technology conglomerate — introduces yet another stratum of philosophical perplexity. For one must ask: cui bono? Who benefits from the preservation of this datum? The user, who derives no material advantage from the knowledge that their button-press has been immortalized in a JSON tree? Perhaps the beneficiary is the collective unconscious of humanity itself, enriched infinitesimally by the addition of one more datum to the ever-expanding corpus of human digital exhaust.<br><br>In the final analysis — though one suspects that no analysis of this subject can ever truly be final, given the inexhaustible fecundity of its absurdity — the Pet Puro button exists because someone, at some point in the irrecoverable past, decided that it should exist. This decision, like all decisions, was simultaneously free and determined, rational and arbitrary, meaningful and meaningless. One pets Puro because the button is there. The button is there because one might pet Puro. This circularity is not a flaw in the reasoning; it is the reasoning.</p>';
+  document.body.appendChild(wt);
+  wb.addEventListener('click',function(){wt.style.display=wt.style.display==='none'?'block':'none';wb.textContent=wt.style.display==='none'?'why is this a button?':'hide explanation';});
   var timer=null;
   btn.addEventListener('click',function(){
     var idx;do{idx=Math.floor(Math.random()*msgs.length)}while(idx===lastIdx&&msgs.length>1);lastIdx=idx;
