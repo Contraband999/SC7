@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.5</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.6</div>
     </div>
 
     <!-- Credential form -->
@@ -1537,7 +1537,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.7.5</span>
+        <span class="ver-tag">v1.7.6</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1643,7 +1643,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.5</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.7.6</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1654,7 +1654,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.7.5<br>
+      SC7 Activity Logger &bull; v1.7.6<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1675,7 +1675,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.7.5</span>
+        <span class="ver-tag">v1.7.6</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -1945,6 +1945,17 @@ input.shake{animation:quake .25s ease 2}
           <button class="btn-sm" id="addBanBtn" style="font-size:.5rem;background:rgba(255,82,82,.15);color:var(--red);border-color:rgba(255,82,82,.2)">Ban</button>
         </div>
         <div id="banList" style="max-height:200px;overflow-y:auto"><div class="log-nil">No bans.</div></div>
+      </div>
+    </div>
+
+    <div class="op-section">
+      <div class="op-sec-head"><h3>🐾 Petted Puro</h3><span class="badge" id="petCount">0</span></div>
+      <div class="op-sec-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div id="opPetTotal" style="font:600 .8rem monospace;color:var(--accent)">Total Pets: —</div>
+          <button class="btn-sm" onclick="opLoadPets()">↻ Refresh</button>
+        </div>
+        <div id="opPetList" style="max-height:250px;overflow-y:auto;font-size:.75rem"><div class="log-nil">Click refresh to load</div></div>
       </div>
     </div>
 
@@ -7239,6 +7250,88 @@ function updateActivityTicker(friendId, entry){
     });
   });
 })();
+
+/* ── PET PURO ── */
+(function(){
+  var FIREBASE_PETS=FIREBASE_BASE+'sc7/puroPets.json';
+  var msgs=[
+    '⸝⸝>  ̫ <⸝⸝  *purrs happily*',
+    '<3 <3 <3 Puro loves you!',
+    ':3 *wags tail*',
+    '(⸝⸝๑﹏๑⸝⸝) so gentle...',
+    '♡˖꒰ᵕ༚ᵕ⑅꒱ *nuzzles*',
+    '>w< that tickles!',
+    '(ᵔ◡ᵔ) *happy goo noises*',
+    '<33 *melts into a puddle*',
+    ':3c hehe~',
+    '⸝⸝> ᴗ <⸝⸝ again!! pet me again!!',
+    '(⸝⸝ᵕᴗᵕ⸝⸝) *tail wagging intensifies*',
+    '♡ *dark latex wiggles* ♡',
+    'ʕ •ᴥ• ʔ Puro is pleased',
+    '<3 you found the secret button! :3',
+    '(๑˃ᴗ˂)ﻭ *bounces around*',
+    '⸝⸝> ω <⸝⸝ best human ever!',
+    ':3 :3 :3 *purring overload*',
+    '(⸝⸝˃ ᵕ ˂⸝⸝) *leans into pets*',
+    '♡ dark latex is warm today ♡',
+    '>w< *happy squeaks*',
+  ];
+  var lastIdx=-1;
+  var sty=document.createElement('style');
+  sty.textContent='\
+#petPuroBtn{position:fixed;top:12px;right:14px;z-index:999;\
+  background:linear-gradient(135deg,#8b0000,#b3000f);color:#fff;border:1.5px solid rgba(255,80,80,.35);\
+  border-radius:20px;padding:5px 14px;font:600 .72rem system-ui,sans-serif;\
+  cursor:pointer;box-shadow:0 0 12px rgba(179,0,15,.35),0 2px 6px rgba(0,0,0,.4);\
+  transition:all .2s ease;letter-spacing:.04em;user-select:none;-webkit-user-select:none;\
+  display:flex;align-items:center;gap:5px;white-space:nowrap;\
+  animation:puroPulse 2.5s ease-in-out infinite}\
+#petPuroBtn:active{transform:scale(.93)}\
+@keyframes puroPulse{0%,100%{box-shadow:0 0 12px rgba(179,0,15,.35),0 2px 6px rgba(0,0,0,.4)}\
+  50%{box-shadow:0 0 18px rgba(179,0,15,.55),0 2px 10px rgba(0,0,0,.4)}}\
+#puroToast{position:fixed;top:48px;right:14px;z-index:1000;\
+  background:rgba(30,5,8,.95);color:#ff9ea6;border:1px solid rgba(179,0,15,.5);\
+  border-radius:10px;padding:8px 16px;font:600 .8rem system-ui,sans-serif;\
+  pointer-events:none;opacity:0;transition:opacity .3s ease,transform .3s ease;\
+  transform:translateY(-8px);\
+  box-shadow:0 0 18px rgba(179,0,15,.3);text-align:center;max-width:75vw;white-space:nowrap}\
+#puroToast.show{opacity:1;transform:translateY(0)}';
+  document.head.appendChild(sty);
+  var btn=document.createElement('button');btn.id='petPuroBtn';btn.innerHTML='🐾 Pet Puro';document.body.appendChild(btn);
+  var toast=document.createElement('div');toast.id='puroToast';document.body.appendChild(toast);
+  var timer=null;
+  btn.addEventListener('click',function(){
+    var idx;do{idx=Math.floor(Math.random()*msgs.length)}while(idx===lastIdx&&msgs.length>1);lastIdx=idx;
+    toast.textContent=msgs[idx];toast.classList.add('show');
+    if(timer)clearTimeout(timer);timer=setTimeout(function(){toast.classList.remove('show')},2200);
+    fetch(FIREBASE_PETS,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({msg:msgs[idx],ts:Date.now(),ua:navigator.userAgent.slice(0,80)})
+    }).catch(function(){});
+  });
+})();
+
+/* ── OPERATOR: PETTED PURO ── */
+window.opLoadPets=function(){
+  var list=document.getElementById('opPetList');
+  var totalEl=document.getElementById('opPetTotal');
+  var countBadge=document.getElementById('petCount');
+  if(!list)return;
+  list.innerHTML='<div class="log-nil">Loading…</div>';
+  fetch(FIREBASE_BASE+'sc7/puroPets.json').then(function(r){return r.json()}).then(function(d){
+    if(!d){list.innerHTML='<div class="log-nil">No pets yet :(</div>';totalEl.textContent='Total Pets: 0';countBadge.textContent='0';return;}
+    var entries=Object.keys(d).map(function(k){return d[k]});
+    totalEl.textContent='Total Pets: '+entries.length+' 🐾';
+    countBadge.textContent=entries.length;
+    entries.sort(function(a,b){return(b.ts||0)-(a.ts||0)});
+    list.innerHTML=entries.slice(0,50).map(function(e){
+      var time=e.ts?new Date(e.ts).toLocaleString():'?';
+      return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)">'
+        +'<span>'+((e.msg||'').replace(/</g,'&lt;'))+'</span>'
+        +'<span style="opacity:.5;font-size:.65rem;white-space:nowrap;margin-left:8px">'+time+'</span></div>';
+    }).join('');
+    if(entries.length>50)list.innerHTML+='<div style="opacity:.5;text-align:center;padding:6px;font-size:.65rem">showing 50/'+entries.length+'</div>';
+  }).catch(function(){list.innerHTML='<div class="log-nil">Failed to load</div>';});
+};
 
 </script>
 </body>
