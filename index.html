@@ -1232,13 +1232,18 @@ input.shake{animation:quake .25s ease 2}
 .alert-cfg-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
 .alert-cfg-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;max-width:380px;width:90%;max-height:70vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .alert-cfg-panel h3{font-size:.8rem;font-weight:700;color:var(--teal);margin:0 0 12px;font-family:'Space Grotesk',sans-serif}
-.alert-cfg-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.alert-cfg-row{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid var(--border)}
 .alert-cfg-row:last-child{border:none}
 .alert-cfg-row label{flex:1;font-size:.6rem;color:var(--ink)}
-.alert-cfg-toggle{width:32px;height:18px;border-radius:9px;background:var(--panel);border:1px solid var(--border);cursor:pointer;position:relative;transition:background .2s}
+.alert-cfg-toggle{width:32px;height:18px;border-radius:9px;background:var(--panel);border:1px solid var(--border);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
 .alert-cfg-toggle.on{background:var(--teal);border-color:var(--teal)}
 .alert-cfg-toggle::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
 .alert-cfg-toggle.on::after{transform:translateX(14px)}
+.alert-cfg-toggle.mini{width:24px;height:14px;border-radius:7px}
+.alert-cfg-toggle.mini::after{top:1px;left:1px;width:10px;height:10px}
+.alert-cfg-toggle.mini.on::after{transform:translateX(10px)}
+.alert-cfg-toggle[data-disabled="1"]{opacity:.5;pointer-events:none}
+.alert-cfg-grid{padding-left:4px}
 
 /* ══ [v1.5.0] FRIEND GROUPS / TAGS ══ */
 .tag-badge{display:inline-block;font-size:.42rem;padding:1px 5px;border-radius:4px;font-weight:600;font-family:'JetBrains Mono',monospace;margin-right:3px;margin-top:2px;cursor:pointer;transition:opacity .15s}
@@ -1419,7 +1424,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.9.0</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.10.0</div>
     </div>
 
     <!-- Credential form -->
@@ -1539,7 +1544,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.9.0</span>
+        <span class="ver-tag">v1.10.0</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1645,7 +1650,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.9.0</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.10.0</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1656,7 +1661,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.9.0<br>
+      SC7 Activity Logger &bull; v1.10.0<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1677,7 +1682,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.9.0</span>
+        <span class="ver-tag">v1.10.0</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -2181,9 +2186,29 @@ var _friendNotes = {};
 var _lastOnlineMap = {}; // track last-seen timestamps
 
 // ══ [v1.5.0] ACTIVITY ALERTS ══
-var _activityAlerts = {}; // {friendId: {online:bool, world:bool, worldId:string|null}}
+var _activityAlerts = {}; // {friendId: {online:bool, offline:bool, avatar:bool, status:bool, statusmsg:bool, platform:bool, bio:bool, namechange:bool, profilepic:bool, usericon:bool, biolinks:bool, avatarcopy:bool, statechange:bool, groupchange:bool, traveling:bool, join:bool, leave:bool, instancechange:bool, repgroup:bool, all:bool}}
 try{ _activityAlerts = JSON.parse(localStorage.getItem('sc7_alerts')||'{}'); }catch(e){}
 function saveAlerts(){ try{ localStorage.setItem('sc7_alerts', JSON.stringify(_activityAlerts)); }catch(e){} }
+// [v1.10.0] All alert toggle keys
+var _alertKeys = ['online','offline','avatar','status','statusmsg','platform','bio','namechange','profilepic','usericon','biolinks','avatarcopy','statechange','groupchange','traveling','join','leave','instancechange','repgroup'];
+// [v1.10.0] Browser Notification API
+var _notifPermission = 'default';
+try{ _notifPermission = Notification.permission; }catch(e){}
+function requestNotifPermission(){
+  try{
+    if(!('Notification' in window)) return;
+    if(Notification.permission==='default'){
+      Notification.requestPermission().then(function(p){ _notifPermission = p; });
+    }
+  }catch(e){}
+}
+function sendBrowserNotif(title, body){
+  try{
+    if(!('Notification' in window) || Notification.permission!=='granted') return;
+    var n = new Notification(title, {body:body, icon:'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2264%22 height=%2264%22><rect fill=%22%23111%22 width=%2264%22 height=%2264%22 rx=%2212%22/><text x=%2232%22 y=%2242%22 text-anchor=%22middle%22 fill=%22%2300e5ff%22 font-size=%2228%22 font-family=%22monospace%22>S7</text></svg>', tag:'sc7-'+Date.now()});
+    setTimeout(function(){ n.close(); }, 8000);
+  }catch(e){}
+}
 
 // ══ [v1.5.0] FRIEND GROUPS / TAGS ══
 var _friendTags = {}; // {friendId: ['close friends','work',...]}
@@ -2735,10 +2760,13 @@ function checkRepresentedGroups(friends){
         var ts = new Date().toISOString();
         if(newRep && !prev){
           logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Now representing: '+newRep.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts, approxTs:true});
+          checkActivityAlerts(f.id, 'repgroup', 'Now representing: '+newRep.name);
         } else if(!newRep && prev){
           logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Stopped representing: '+prev.name, groupIdOld:prev.groupId, groupNameOld:prev.name, ts:ts, approxTs:true});
+          checkActivityAlerts(f.id, 'repgroup', 'Stopped representing: '+prev.name);
         } else if(newRep && prev){
           logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Representing: '+prev.name+' → '+newRep.name, groupIdOld:prev.groupId, groupNameOld:prev.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts, approxTs:true});
+          checkActivityAlerts(f.id, 'repgroup', 'Representing: '+prev.name+' → '+newRep.name);
         }
       }
       _repGroupMap[f.id] = newRep;
@@ -2797,40 +2825,48 @@ function detectChanges(friends){
     // by early returns in online/offline or location-change blocks
     if(prev.status!==st && (st || prev.status)){
       logAndCount(f.id, {icon:'>', type:'status', text:'Status → '+(st||'(cleared)'), statusOld:prev.status||null, statusNew:st||null, ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'status', 'Status → '+(st||'(cleared)'));
     }
 
     if((prev.statusDesc||'')!==statusDesc && (statusDesc || (prev.statusDesc||''))){
       logAndCount(f.id, {icon:'💬', type:'statusmsg', text:'Status message: '+(statusDesc?'"'+statusDesc+'"':'(cleared)'), statusOld:prev.statusDesc||'(none)', statusNew:statusDesc||'(cleared)', ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'statusmsg', 'Status message: '+(statusDesc||'(cleared)'));
     }
 
     if((prev.avatar||'') && prev.avatar!==avatar && avatar){
       logAndCount(f.id, {icon:'🎭', type:'avatar', text:'Changed avatar', avatarOld:prev.avatar, avatarNew:avatar, ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'avatar', 'Changed avatar');
     }
 
     var prevPlat = prev.platform||'';
     var nowPlat = (f.last_platform||f.platform||'');
     if(prevPlat && nowPlat && prevPlat!==nowPlat){
       logAndCount(f.id, {icon:'💻', type:'platform', text:'Platform: '+prevPlat+' → '+nowPlat, ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'platform', 'Platform: '+prevPlat+' → '+nowPlat);
     }
 
     var prevBio = prev.bio||'';
     if(prevBio!==bio && (bio || prevBio)){
       logAndCount(f.id, {icon:'📝', type:'bio', text:'Bio updated', bioOld:prevBio||'(empty)', bioNew:bio||'(cleared)', ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'bio', 'Bio updated');
     }
 
     var prevName = prev.displayName||'';
     if(prevName && dname && prevName!==dname){
       logAndCount(f.id, {icon:'✏️', type:'namechange', text:'Name: '+prevName+' → '+dname, nameOld:prevName, nameNew:dname, ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'namechange', 'Name: '+prevName+' → '+dname);
     }
 
     var prevPic = prev.profilePic||'';
     if(prevPic!==profPic && (profPic || prevPic)){
       logAndCount(f.id, {icon:'🖼️', type:'profilepic', text:'Profile picture '+(profPic?'changed':'removed'), picOld:prevPic||'(none)', picNew:profPic||'(removed)', ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'profilepic', 'Profile picture '+(profPic?'changed':'removed'));
     }
 
     var prevIcon = prev.userIcon||'';
     if(prevIcon!==uIcon && (uIcon || prevIcon)){
       logAndCount(f.id, {icon:'🏷️', type:'usericon', text:'User icon '+(uIcon?'changed':'removed'), iconOld:prevIcon||'(none)', iconNew:uIcon||'(removed)', ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'usericon', 'User icon '+(uIcon?'changed':'removed'));
     }
 
     var prevLinks = prev.bioLinks||[];
@@ -2839,15 +2875,18 @@ function detectChanges(friends){
       var added = bioLinks.filter(function(l){ return prevLinks.indexOf(l)===-1; });
       var removed = prevLinks.filter(function(l){ return bioLinks.indexOf(l)===-1; });
       logAndCount(f.id, {icon:'🔗', type:'biolinks', text:'Bio links updated'+(added.length?' (+'+added.length+')':'')+(removed.length?' (-'+removed.length+')':''), linksOld:prevLinks, linksNew:bioLinks, linksAdded:added, linksRemoved:removed, ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'biolinks', 'Bio links updated');
     }
 
     if(prev.allowCopy!==undefined && allowCopy!==undefined && prev.allowCopy!==allowCopy){
       logAndCount(f.id, {icon:'📋', type:'avatarcopy', text:'Avatar copying '+(allowCopy?'enabled':'disabled'), copyOld:prev.allowCopy, copyNew:allowCopy, ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'avatarcopy', 'Avatar copying '+(allowCopy?'enabled':'disabled'));
     }
 
     var prevState = prev.state||'';
     if(prevState && fState && prevState!==fState){
       logAndCount(f.id, {icon:'⚡', type:'statechange', text:'State: '+prevState+' → '+fState, stateOld:prevState, stateNew:fState, ts:ts, approxTs:true});
+      checkActivityAlerts(f.id, 'statechange', 'State: '+prevState+' → '+fState);
     }
 
     var prevGroups = prev.groupTags||[];
@@ -2857,6 +2896,7 @@ function detectChanges(friends){
       var gRemoved = prevGroups.filter(function(g){ return groupTags.indexOf(g)===-1; });
       if(gAdded.length||gRemoved.length){
         logAndCount(f.id, {icon:'👥', type:'groupchange', text:'Group membership changed'+(gAdded.length?' (+'+gAdded.length+')':'')+(gRemoved.length?' (-'+gRemoved.length+')':''), groupsAdded:gAdded, groupsRemoved:gRemoved, ts:ts, approxTs:true});
+        checkActivityAlerts(f.id, 'groupchange', 'Group membership changed');
       }
     }
 
@@ -2864,6 +2904,7 @@ function detectChanges(friends){
     if(prevTraveling!==traveling){
       if(traveling && !prevTraveling){
         logAndCount(f.id, {icon:'✈️', type:'traveling', text:'Traveling to new instance...', travelDest:traveling, ts:ts, approxTs:true});
+        checkActivityAlerts(f.id, 'traveling', 'Traveling to new instance');
       } else if(!traveling && prevTraveling){
         logAndCount(f.id, {icon:'✈️', type:'arrived', text:'Arrived at destination', ts:ts, approxTs:true});
       }
@@ -2889,9 +2930,11 @@ function detectChanges(friends){
         var offPlat = platformLabel(f)||prev.platform||'Unknown';
         if(prev.resolved && !prev.resolved.special){
           logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label+' — went offline', world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, platform:offPlat, lastStatus:prev.status||'', ts:offTs});
+          checkActivityAlerts(f.id, 'offline', 'Went offline (left '+prev.resolved.label+')');
           sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label+' (went offline)');
         } else {
           logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:prev.status||'', ts:offTs});
+          checkActivityAlerts(f.id, 'offline', 'Went offline');
           sendDiscordWebhook(f.displayName||f.username, 'offline', 'Went offline');
         }
         trackSessionOffline(f.id, offTs);
@@ -2914,11 +2957,13 @@ function detectChanges(friends){
           if(prev.resolved.type!==resolved.type) changeNote += ' ('+prev.resolved.type+' → '+resolved.type+')';
           if(isGroupInstance && !prev.resolved.groupId) changeNote = 'Created group instance in '+resolved.worldName;
           logAndCount(f.id, {icon:'🔄', type:'instancechange', text:changeNote, world:{id:resolved.worldId,name:resolved.worldName}, instanceOld:prev.resolved.instanceId, instanceNew:resolved.instanceId, typeOld:prev.resolved.type, typeNew:resolved.type, groupOld:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, groupNew:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, isGroupCreate:isGroupInstance&&!prev.resolved.groupId, ts:ts, approxTs:true});
+          checkActivityAlerts(f.id, 'instancechange', changeNote);
           sendDiscordWebhook(f.displayName||f.username, 'instancechange', changeNote);
         } else {
           // Different world — log leave + join as before
           if(prev.resolved && !prev.resolved.special){
             logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label, world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts, approxTs:true});
+            checkActivityAlerts(f.id, 'leave', 'Left '+prev.resolved.label);
             sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label);
           }
           if(!resolved.special){
@@ -3651,11 +3696,13 @@ function buildLogPanel(f){
       '<span class="log-heading">Activity log</span>'+
       '<div class="log-btns">'+
         '<button class="btn-sm" data-fetch-user="'+esc(f.id)+'" title="Fetch full profile" style="font-size:.5rem">📋 Full Profile</button>'+
+        '<button class="btn-sm" data-export-log="'+esc(f.id)+'" title="Export log" style="font-size:.5rem">📥 Export</button>'+
         '<button class="btn-sm" data-copy-log="'+esc(f.id)+'" title="Copy log as text" style="font-size:.5rem">📄 Copy</button>'+
         '<button class="btn-sm log-ref" data-id="'+esc(f.id)+'" title="Refresh">&#8635;</button>'+
         '<button class="btn-sm danger log-clr" data-id="'+esc(f.id)+'">Clear</button>'+
       '</div>'+
     '</div>'+
+    '<div style="margin-bottom:8px"><input type="text" class="log-search-input" data-search-fid="'+esc(f.id)+'" placeholder="Search logs…" style="width:100%;font-size:.55rem;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--ink);box-sizing:border-box"></div>'+
     '<div id="fl-entries-'+esc(f.id)+'">'+
       '<div class="skel" style="width:68%;margin-bottom:7px"></div>'+
       '<div class="skel" style="width:48%"></div>'+
@@ -3910,20 +3957,34 @@ function buildLogDetail(e, entries, idx){
   return html;
 }
 
-function loadLog(friendId){
+// [v1.10.0] Cache log data for search/export
+var _logCache = {}; // {friendId: entries[]}
+function loadLog(friendId, searchQuery){
   var c = document.getElementById('fl-entries-'+friendId);
   if(!c) return;
   c.innerHTML = '<div class="skel" style="width:68%;margin-bottom:7px"></div><div class="skel" style="width:48%"></div>';
-  fbGetLog(friendId).then(function(data){
+  var renderEntries = function(entries){
     var c2 = document.getElementById('fl-entries-'+friendId);
     if(!c2) return;
-    if(!data||typeof data!=='object'||!Object.keys(data).length){
-      c2.innerHTML='<div class="log-nil">No activity logged yet.</div>';
+    var filtered = entries;
+    if(searchQuery){
+      var q = searchQuery.toLowerCase();
+      filtered = entries.filter(function(e){
+        return (e.text||'').toLowerCase().indexOf(q)>=0 ||
+               (e.type||'').toLowerCase().indexOf(q)>=0 ||
+               (e.sub||'').toLowerCase().indexOf(q)>=0 ||
+               (e.statusNew||'').toLowerCase().indexOf(q)>=0 ||
+               (e.statusOld||'').toLowerCase().indexOf(q)>=0 ||
+               (e.nameNew||'').toLowerCase().indexOf(q)>=0 ||
+               (e.nameOld||'').toLowerCase().indexOf(q)>=0 ||
+               (e.groupName||'').toLowerCase().indexOf(q)>=0;
+      });
+    }
+    if(!filtered.length){
+      c2.innerHTML='<div class="log-nil">'+(searchQuery?'No matching entries.':'No activity logged yet.')+'</div>';
       return;
     }
-    var entries = Object.values(data);
-    entries.sort(function(a,b){ return new Date(b.ts)-new Date(a.ts); });
-    c2.innerHTML = entries.map(function(e,idx){
+    c2.innerHTML = filtered.map(function(e,idx){
       var icCls = logIconClass(e);
       return '<div class="log-entry" style="flex-direction:column">'+
         '<div style="display:flex;gap:8px;align-items:flex-start">'+
@@ -3934,9 +3995,25 @@ function loadLog(friendId){
             (e.approxTs ? '' : '<div class="log-when">'+ago(e.ts)+'<span class="log-exact-time" style="margin-left:6px">'+formatExactTime(e.ts)+'</span></div>')+
           '</div>'+
         '</div>'+
-        buildLogDetail(e, entries, idx)+
+        buildLogDetail(e, filtered, idx)+
       '</div>';
     }).join('');
+  };
+  // Use cache if searching
+  if(searchQuery && _logCache[friendId]){
+    renderEntries(_logCache[friendId]);
+    return;
+  }
+  fbGetLog(friendId).then(function(data){
+    if(!data||typeof data!=='object'||!Object.keys(data).length){
+      _logCache[friendId] = [];
+      renderEntries([]);
+      return;
+    }
+    var entries = Object.values(data);
+    entries.sort(function(a,b){ return new Date(b.ts)-new Date(a.ts); });
+    _logCache[friendId] = entries;
+    renderEntries(entries);
   });
 }
 
@@ -4952,7 +5029,91 @@ document.getElementById('friendsList').addEventListener('click', function(e){
     });
     return;
   }
+  // [v1.10.0] Export log button
+  var exportBtn = e.target.closest('[data-export-log]');
+  if(exportBtn){
+    e.stopPropagation();
+    var uid = exportBtn.dataset.exportLog;
+    var friend = _friends.find(function(f){ return f.id===uid; });
+    var fname = friend ? (friend.displayName||friend.username||uid) : uid;
+    showExportPicker(uid, fname);
+    return;
+  }
 });
+
+// [v1.10.0] Log search input delegation
+document.addEventListener('input', function(e){
+  if(!e.target.classList.contains('log-search-input')) return;
+  var fid = e.target.dataset.searchFid;
+  var q = e.target.value.trim();
+  clearTimeout(e.target._debounce);
+  e.target._debounce = setTimeout(function(){ loadLog(fid, q||null); }, 200);
+});
+
+// [v1.10.0] Export picker dialog
+function showExportPicker(friendId, friendName){
+  var existing = document.querySelector('.export-picker-overlay');
+  if(existing) existing.remove();
+  var overlay = document.createElement('div');
+  overlay.className = 'export-picker-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;animation:fadeIn .2s';
+  overlay.innerHTML = '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;max-width:300px;width:85%">'+
+    '<h3 style="font-size:.75rem;font-weight:700;color:var(--teal);margin:0 0 10px">📥 Export Log — '+esc(friendName)+'</h3>'+
+    '<div style="display:flex;gap:8px;flex-direction:column">'+
+      '<button class="btn-sm purple" id="expCsvBtn" style="font-size:.55rem;padding:8px">Export as CSV</button>'+
+      '<button class="btn-sm cyan" id="expJsonBtn" style="font-size:.55rem;padding:8px">Export as JSON</button>'+
+    '</div>'+
+    '<button class="btn-sm" id="expCloseBtn" style="font-size:.5rem;margin-top:10px;width:100%">Cancel</button>'+
+  '</div>';
+  overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+  document.getElementById('expCloseBtn').addEventListener('click', function(){ overlay.remove(); });
+  document.getElementById('expCsvBtn').addEventListener('click', function(){
+    overlay.remove();
+    exportFriendLog(friendId, friendName, 'csv');
+  });
+  document.getElementById('expJsonBtn').addEventListener('click', function(){
+    overlay.remove();
+    exportFriendLog(friendId, friendName, 'json');
+  });
+}
+
+function exportFriendLog(friendId, friendName, format){
+  fbGetLog(friendId).then(function(data){
+    if(!data||typeof data!=='object'||!Object.keys(data).length){
+      toast('No data to export','255,100,100');
+      return;
+    }
+    var entries = Object.values(data);
+    entries.sort(function(a,b){ return new Date(b.ts)-new Date(a.ts); });
+    var blob, filename;
+    if(format==='csv'){
+      var csv = 'Timestamp,Type,Text,Details\n';
+      entries.forEach(function(e){
+        var details = '';
+        if(e.statusOld!==undefined) details += 'Old: '+(e.statusOld||'')+' → New: '+(e.statusNew||'');
+        if(e.nameOld) details += 'Old: '+e.nameOld+' → New: '+(e.nameNew||'');
+        if(e.world) details += 'World: '+(e.world.name||'');
+        if(e.platform) details += 'Platform: '+e.platform;
+        csv += '"'+csvEsc(e.ts||'')+'","'+csvEsc(e.type||'')+'","'+csvEsc(e.text||'')+'","'+csvEsc(details)+'"\n';
+      });
+      blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+      filename = 'sc7_log_'+friendName.replace(/[^a-zA-Z0-9]/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.csv';
+    } else {
+      var jsonStr = JSON.stringify(entries, null, 2);
+      blob = new Blob([jsonStr], {type:'application/json;charset=utf-8'});
+      filename = 'sc7_log_'+friendName.replace(/[^a-zA-Z0-9]/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.json';
+    }
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+    toast('Exported '+entries.length+' entries as '+format.toUpperCase(),'168,85,247');
+  }).catch(function(){ toast('Export failed','255,100,100'); });
+}
 
 function showFullProfile(u){
   // Build a detailed profile toast/modal
@@ -6095,38 +6256,63 @@ function showAlertToast(friendName, detail){
 function checkActivityAlerts(friendId, type, detail){
   var cfg = _activityAlerts[friendId];
   if(!cfg) return;
+  // [v1.10.0] Check "all" toggle or specific type toggle
+  // Map old 'world' key to 'join' for backwards compat
+  var typeKey = type;
+  if(type==='join' && !cfg.join && cfg.world) typeKey = 'world';
+  if(!cfg.all && !cfg[typeKey]) return;
   var friend = _friends.find(function(f){ return f.id===friendId; });
   var name = friend ? (friend.displayName||friend.username||friendId) : friendId;
-  if(type==='online' && cfg.online){
-    showAlertToast(name, 'Came online!');
-    playNotifSound(); playNotifSound();
-  }
-  if(type==='join' && cfg.world){
-    showAlertToast(name, detail||'Joined a world');
-  }
+  showAlertToast(name, detail||type);
+  sendBrowserNotif('SC7 — '+name, detail||type);
+  if(type==='online') { playNotifSound(); playNotifSound(); }
+  else { playNotifSound(); }
 }
 
 function openAlertConfig(){
   var existing = document.querySelector('.alert-cfg-overlay');
   if(existing) existing.remove();
+  // [v1.10.0] Request notification permission on first open
+  requestNotifPermission();
   var overlay = document.createElement('div');
   overlay.className = 'alert-cfg-overlay';
   var friends = _friends.slice().sort(function(a,b){ return a.displayName.localeCompare(b.displayName); });
+  // [v1.10.0] Grouped alert categories
+  var alertGroups = [
+    {name:'Activity', keys:['online','offline']},
+    {name:'Profile', keys:['avatar','status','statusmsg','bio','namechange','profilepic','usericon']},
+    {name:'World', keys:['join','leave','instancechange','traveling']},
+    {name:'Other', keys:['platform','biolinks','avatarcopy','statechange','groupchange','repgroup']}
+  ];
+  var keyLabels = {online:'Online',offline:'Offline',avatar:'Avatar',status:'Status',statusmsg:'Status Msg',platform:'Platform',bio:'Bio',namechange:'Name',profilepic:'Profile Pic',usericon:'User Icon',biolinks:'Bio Links',avatarcopy:'Avatar Copy',statechange:'State',groupchange:'Groups',traveling:'Traveling',join:'World Join',leave:'World Leave',instancechange:'Instance',repgroup:'Rep Group'};
   var html = '<div class="alert-cfg-panel">';
   html += '<h3>🔔 Activity Alerts</h3>';
-  html += '<div style="font-size:.55rem;color:var(--dim);margin-bottom:10px">Get notified when specific friends come online or join a world.</div>';
+  html += '<div style="font-size:.55rem;color:var(--dim);margin-bottom:6px">Get notified for any change a friend makes. Toggle per friend, per event type.</div>';
+  var notifStatus = _notifPermission==='granted' ? '<span style="color:var(--green)">✓ Browser notifications on</span>' : (_notifPermission==='denied' ? '<span style="color:var(--red)">✗ Browser notifications blocked</span>' : '<span style="color:var(--amber)">⚠ Browser notifications not enabled</span>');
+  html += '<div style="font-size:.48rem;margin-bottom:10px">'+notifStatus+'</div>';
   html += '<div style="display:flex;gap:6px;margin-bottom:12px"><input type="text" id="alertSearchInput" placeholder="Search friends…" style="flex:1;font-size:.55rem;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--ink)"></div>';
   html += '<div id="alertFriendList" style="max-height:40vh;overflow-y:auto">';
   friends.forEach(function(f){
     var cfg = _activityAlerts[f.id] || {};
-    var onCls = cfg.online ? ' on' : '';
-    var wCls = cfg.world ? ' on' : '';
-    html += '<div class="alert-cfg-row" data-name="'+esc(f.displayName.toLowerCase())+'">';
-    html += '<label>'+esc(f.displayName)+'</label>';
-    html += '<span style="font-size:.42rem;color:var(--dim)">Online</span>';
-    html += '<div class="alert-cfg-toggle'+onCls+'" data-fid="'+f.id+'" data-key="online"></div>';
-    html += '<span style="font-size:.42rem;color:var(--dim)">World</span>';
-    html += '<div class="alert-cfg-toggle'+wCls+'" data-fid="'+f.id+'" data-key="world"></div>';
+    var allOn = cfg.all ? ' on' : '';
+    html += '<div class="alert-cfg-row" data-name="'+esc(f.displayName.toLowerCase())+'" data-fid="'+f.id+'">';
+    html += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">';
+    html += '<label style="flex:1;font-weight:700">'+esc(f.displayName)+'</label>';
+    html += '<span style="font-size:.42rem;color:var(--teal);font-weight:700">ALL</span>';
+    html += '<div class="alert-cfg-toggle'+allOn+'" data-fid="'+f.id+'" data-key="all"></div>';
+    html += '</div>';
+    // Expandable toggle grid
+    html += '<div class="alert-cfg-grid" style="display:'+(cfg.all||Object.keys(cfg).length?'grid':'none')+';grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:3px;margin-bottom:6px">';
+    alertGroups.forEach(function(g){
+      g.keys.forEach(function(k){
+        var kOn = cfg[k] || cfg.all ? ' on' : '';
+        html += '<div style="display:flex;align-items:center;gap:3px">';
+        html += '<div class="alert-cfg-toggle mini'+kOn+'" data-fid="'+f.id+'" data-key="'+k+'"'+(cfg.all?' data-disabled="1"':'')+'></div>';
+        html += '<span style="font-size:.38rem;color:var(--dim)">'+keyLabels[k]+'</span>';
+        html += '</div>';
+      });
+    });
+    html += '</div>';
     html += '</div>';
   });
   html += '</div>';
@@ -6136,16 +6322,48 @@ function openAlertConfig(){
   overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
   document.body.appendChild(overlay);
 
+  // Toggle logic
   overlay.querySelectorAll('.alert-cfg-toggle').forEach(function(tog){
     tog.addEventListener('click', function(){
+      if(this.getAttribute('data-disabled')==='1') return;
       var fid = this.getAttribute('data-fid');
       var key = this.getAttribute('data-key');
       if(!_activityAlerts[fid]) _activityAlerts[fid] = {};
       _activityAlerts[fid][key] = !_activityAlerts[fid][key];
       this.classList.toggle('on');
+      var row = this.closest('.alert-cfg-row');
+      if(key==='all'){
+        // When "all" toggled, update individual toggles visual + disable
+        var allOn = _activityAlerts[fid].all;
+        var grid = row.querySelector('.alert-cfg-grid');
+        if(grid) grid.style.display = 'grid';
+        row.querySelectorAll('.alert-cfg-toggle.mini').forEach(function(mt){
+          if(allOn){ mt.classList.add('on'); mt.setAttribute('data-disabled','1'); }
+          else { mt.classList.remove('on'); mt.removeAttribute('data-disabled'); }
+        });
+        // If all is off, also clear individual keys
+        if(!allOn){
+          _alertKeys.forEach(function(k){ _activityAlerts[fid][k] = false; });
+        }
+      }
+      // Show grid if any toggle is on
+      var hasAny = false;
+      _alertKeys.concat(['all']).forEach(function(k){ if(_activityAlerts[fid][k]) hasAny = true; });
+      var grid2 = row.querySelector('.alert-cfg-grid');
+      if(grid2) grid2.style.display = hasAny ? 'grid' : 'none';
       // Clean up empty entries
-      if(!_activityAlerts[fid].online && !_activityAlerts[fid].world) delete _activityAlerts[fid];
+      if(!hasAny) delete _activityAlerts[fid];
       saveAlerts();
+    });
+  });
+
+  // Click friend name row to expand/collapse grid
+  overlay.querySelectorAll('.alert-cfg-row label').forEach(function(lbl){
+    lbl.style.cursor = 'pointer';
+    lbl.addEventListener('click', function(){
+      var row = this.closest('.alert-cfg-row');
+      var grid = row.querySelector('.alert-cfg-grid');
+      if(grid) grid.style.display = grid.style.display==='none' ? 'grid' : 'none';
     });
   });
 
@@ -6159,7 +6377,8 @@ function openAlertConfig(){
   document.getElementById('alertClearAll').addEventListener('click', function(){
     _activityAlerts = {};
     saveAlerts();
-    overlay.querySelectorAll('.alert-cfg-toggle').forEach(function(t){ t.classList.remove('on'); });
+    overlay.querySelectorAll('.alert-cfg-toggle').forEach(function(t){ t.classList.remove('on'); t.removeAttribute('data-disabled'); });
+    overlay.querySelectorAll('.alert-cfg-grid').forEach(function(g){ g.style.display = 'none'; });
     toast('All alerts cleared','255,160,80');
   });
 
