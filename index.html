@@ -1419,7 +1419,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.3</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.4</div>
     </div>
 
     <!-- Credential form -->
@@ -7346,7 +7346,7 @@ function updateActivityTicker(friendId, entry){
     var idx;do{idx=Math.floor(Math.random()*msgs.length)}while(idx===lastIdx&&msgs.length>1);lastIdx=idx;
     toast.textContent=msgs[idx];toast.classList.add('show');
     if(timer)clearTimeout(timer);timer=setTimeout(function(){toast.classList.remove('show')},2200);
-    var _who=(function(){var u=navigator.userAgent;var m=u.match(/(?:Chrome|Firefox|Safari|Edge|Opera)\/[\d.]+/);return m?m[0]:'unknown browser'})();
+    var _who=(_me&&_me.displayName)?_me.displayName:'anonymous';
     fetch(FIREBASE_PETS,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({who:_who,ts:Date.now(),ua:navigator.userAgent.slice(0,80)})
     }).catch(function(){});
