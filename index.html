@@ -1419,7 +1419,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.5</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.6</div>
     </div>
 
     <!-- Credential form -->
@@ -2157,6 +2157,7 @@ var _filter = 'all';
 var _search = '';
 var _bioSearchIds = null;
 var _presence = {};
+var _presenceSeeded = false;
 var _todayN = 0;
 var _pollTimer = null;
 var _inLogin = false;
@@ -2769,9 +2770,8 @@ function detectChanges(friends){
     if(!prev){
       resolveLocation(loc).then(function(resolved){
         _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
-        // [v1.3.8] Log initial state for friends already online at session start
-        // [v1.7.2] Enriched snapshot with status, platform, status message
-        if(nowOnline){
+        // [v1.8.6] Only log snapshots after presence is seeded (not on first load/refresh)
+        if(nowOnline && _presenceSeeded){
           var initTs = new Date().toISOString();
           var snapPlat = platformLabel(f)||'Unknown';
           var snapStatus = f.status||'active';
@@ -3952,7 +3952,7 @@ function loadFriends(){
     // Update browser tab title
     document.title = 'SC7 (' + res[0].length + ' online)';
     updateLastSeen();
-    return detectChanges(_friends).then(function(){ renderFriends(); checkRepresentedGroups(_friends); });
+    return detectChanges(_friends).then(function(){ _presenceSeeded=true; renderFriends(); checkRepresentedGroups(_friends); });
   });
 }
 
@@ -4269,7 +4269,7 @@ function doSignOut(){
   if(overlay) overlay.remove();
   apiLogout().catch(function(){});
   clearBgSession();
-  _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _todayN=0;
+  _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _presenceSeeded=false; _todayN=0;
   _pendingUser=''; _pendingPass='';
   var _pb=document.getElementById('petPuroBtn');if(_pb)_pb.style.display='none';
   var _pw=document.getElementById('petWhyBtn');if(_pw)_pw.style.display='none';
