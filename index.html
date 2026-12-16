@@ -1419,7 +1419,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.4</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.5</div>
     </div>
 
     <!-- Credential form -->
@@ -4204,6 +4204,8 @@ function onLoginOk(userData){
   var monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var timeOfDay = now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening';
   toast('Good '+timeOfDay+', '+(userData.displayName||'user')+' — '+dayNames[now.getDay()]+', '+monthNames[now.getMonth()]+' '+now.getDate(),'168,85,247', 4000);
+  var _pb=document.getElementById('petPuroBtn');if(_pb)_pb.style.display='';
+  var _pw=document.getElementById('petWhyBtn');if(_pw)_pw.style.display='';
   document.getElementById('refreshing').style.display='flex';
   loadFriends().then(function(){
     document.getElementById('refreshing').style.display='none';
@@ -4269,6 +4271,9 @@ function doSignOut(){
   clearBgSession();
   _authCookie=''; _me=null; _friends=[]; _openId=null; _presence={}; _todayN=0;
   _pendingUser=''; _pendingPass='';
+  var _pb=document.getElementById('petPuroBtn');if(_pb)_pb.style.display='none';
+  var _pw=document.getElementById('petWhyBtn');if(_pw)_pw.style.display='none';
+  var _pt=document.getElementById('petWhyText');if(_pt)_pt.style.display='none';
   clearTimeout(_pollTimer);
   try{ localStorage.removeItem('sc7_cookie'); }catch(e){}
   document.getElementById('appView').style.display='none';
@@ -7331,10 +7336,10 @@ function updateActivityTicker(friendId, entry){
   box-shadow:0 0 18px rgba(179,0,15,.3);text-align:center;max-width:75vw;white-space:nowrap}\
 #puroToast.show{opacity:1;transform:translateY(0)}';
   document.head.appendChild(sty);
-  var btn=document.createElement('button');btn.id='petPuroBtn';btn.innerHTML='🐾 Pet Puro';document.body.appendChild(btn);
+  var btn=document.createElement('button');btn.id='petPuroBtn';btn.innerHTML='🐾 Pet Puro';btn.style.display='none';document.body.appendChild(btn);
   var toast=document.createElement('div');toast.id='puroToast';document.body.appendChild(toast);
   /* why button */
-  var wb=document.createElement('button');wb.id='petWhyBtn';wb.textContent='why is this a button?';
+  var wb=document.createElement('button');wb.id='petWhyBtn';wb.textContent='why is this a button?';wb.style.display='none';
   wb.style.cssText='position:fixed;bottom:52px;right:14px;z-index:998;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:2px 7px;font-size:.45rem;color:rgba(255,255,255,.2);cursor:pointer;letter-spacing:.04em;backdrop-filter:blur(6px)';
   document.body.appendChild(wb);
   var wt=document.createElement('div');wt.id='petWhyText';wt.style.cssText='display:none;position:fixed;bottom:68px;right:14px;z-index:997;width:280px;max-height:200px;overflow-y:auto;padding:8px 10px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.05);border-radius:8px;backdrop-filter:blur(10px)';
