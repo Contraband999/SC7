@@ -1419,7 +1419,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.8</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.9</div>
     </div>
 
     <!-- Credential form -->
@@ -2731,11 +2731,11 @@ function checkRepresentedGroups(friends){
       if(prevId !== newId){
         var ts = new Date().toISOString();
         if(newRep && !prev){
-          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Now representing: '+newRep.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts});
+          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Now representing: '+newRep.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts, approxTs:true});
         } else if(!newRep && prev){
-          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Stopped representing: '+prev.name, groupIdOld:prev.groupId, groupNameOld:prev.name, ts:ts});
+          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Stopped representing: '+prev.name, groupIdOld:prev.groupId, groupNameOld:prev.name, ts:ts, approxTs:true});
         } else if(newRep && prev){
-          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Representing: '+prev.name+' → '+newRep.name, groupIdOld:prev.groupId, groupNameOld:prev.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts});
+          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Representing: '+prev.name+' → '+newRep.name, groupIdOld:prev.groupId, groupNameOld:prev.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts, approxTs:true});
         }
       }
       _repGroupMap[f.id] = newRep;
@@ -2793,41 +2793,41 @@ function detectChanges(friends){
     // [v1.5.1] Property change checks run FIRST so they are never skipped
     // by early returns in online/offline or location-change blocks
     if(prev.status!==st && (st || prev.status)){
-      logAndCount(f.id, {icon:'>', type:'status', text:'Status → '+(st||'(cleared)'), statusOld:prev.status||null, statusNew:st||null, ts:ts});
+      logAndCount(f.id, {icon:'>', type:'status', text:'Status → '+(st||'(cleared)'), statusOld:prev.status||null, statusNew:st||null, ts:ts, approxTs:true});
     }
 
     if((prev.statusDesc||'')!==statusDesc && (statusDesc || (prev.statusDesc||''))){
-      logAndCount(f.id, {icon:'💬', type:'statusmsg', text:'Status message: '+(statusDesc?'"'+statusDesc+'"':'(cleared)'), statusOld:prev.statusDesc||'(none)', statusNew:statusDesc||'(cleared)', ts:ts});
+      logAndCount(f.id, {icon:'💬', type:'statusmsg', text:'Status message: '+(statusDesc?'"'+statusDesc+'"':'(cleared)'), statusOld:prev.statusDesc||'(none)', statusNew:statusDesc||'(cleared)', ts:ts, approxTs:true});
     }
 
     if((prev.avatar||'') && prev.avatar!==avatar && avatar){
-      logAndCount(f.id, {icon:'🎭', type:'avatar', text:'Changed avatar', avatarOld:prev.avatar, avatarNew:avatar, ts:ts});
+      logAndCount(f.id, {icon:'🎭', type:'avatar', text:'Changed avatar', avatarOld:prev.avatar, avatarNew:avatar, ts:ts, approxTs:true});
     }
 
     var prevPlat = prev.platform||'';
     var nowPlat = (f.last_platform||f.platform||'');
     if(prevPlat && nowPlat && prevPlat!==nowPlat){
-      logAndCount(f.id, {icon:'💻', type:'platform', text:'Platform: '+prevPlat+' → '+nowPlat, ts:ts});
+      logAndCount(f.id, {icon:'💻', type:'platform', text:'Platform: '+prevPlat+' → '+nowPlat, ts:ts, approxTs:true});
     }
 
     var prevBio = prev.bio||'';
     if(prevBio!==bio && (bio || prevBio)){
-      logAndCount(f.id, {icon:'📝', type:'bio', text:'Bio updated', bioOld:prevBio||'(empty)', bioNew:bio||'(cleared)', ts:ts});
+      logAndCount(f.id, {icon:'📝', type:'bio', text:'Bio updated', bioOld:prevBio||'(empty)', bioNew:bio||'(cleared)', ts:ts, approxTs:true});
     }
 
     var prevName = prev.displayName||'';
     if(prevName && dname && prevName!==dname){
-      logAndCount(f.id, {icon:'✏️', type:'namechange', text:'Name: '+prevName+' → '+dname, nameOld:prevName, nameNew:dname, ts:ts});
+      logAndCount(f.id, {icon:'✏️', type:'namechange', text:'Name: '+prevName+' → '+dname, nameOld:prevName, nameNew:dname, ts:ts, approxTs:true});
     }
 
     var prevPic = prev.profilePic||'';
     if(prevPic!==profPic && (profPic || prevPic)){
-      logAndCount(f.id, {icon:'🖼️', type:'profilepic', text:'Profile picture '+(profPic?'changed':'removed'), picOld:prevPic||'(none)', picNew:profPic||'(removed)', ts:ts});
+      logAndCount(f.id, {icon:'🖼️', type:'profilepic', text:'Profile picture '+(profPic?'changed':'removed'), picOld:prevPic||'(none)', picNew:profPic||'(removed)', ts:ts, approxTs:true});
     }
 
     var prevIcon = prev.userIcon||'';
     if(prevIcon!==uIcon && (uIcon || prevIcon)){
-      logAndCount(f.id, {icon:'🏷️', type:'usericon', text:'User icon '+(uIcon?'changed':'removed'), iconOld:prevIcon||'(none)', iconNew:uIcon||'(removed)', ts:ts});
+      logAndCount(f.id, {icon:'🏷️', type:'usericon', text:'User icon '+(uIcon?'changed':'removed'), iconOld:prevIcon||'(none)', iconNew:uIcon||'(removed)', ts:ts, approxTs:true});
     }
 
     var prevLinks = prev.bioLinks||[];
@@ -2835,16 +2835,16 @@ function detectChanges(friends){
     if(linksChanged && (bioLinks.length||prevLinks.length)){
       var added = bioLinks.filter(function(l){ return prevLinks.indexOf(l)===-1; });
       var removed = prevLinks.filter(function(l){ return bioLinks.indexOf(l)===-1; });
-      logAndCount(f.id, {icon:'🔗', type:'biolinks', text:'Bio links updated'+(added.length?' (+'+added.length+')':'')+(removed.length?' (-'+removed.length+')':''), linksOld:prevLinks, linksNew:bioLinks, linksAdded:added, linksRemoved:removed, ts:ts});
+      logAndCount(f.id, {icon:'🔗', type:'biolinks', text:'Bio links updated'+(added.length?' (+'+added.length+')':'')+(removed.length?' (-'+removed.length+')':''), linksOld:prevLinks, linksNew:bioLinks, linksAdded:added, linksRemoved:removed, ts:ts, approxTs:true});
     }
 
     if(prev.allowCopy!==undefined && allowCopy!==undefined && prev.allowCopy!==allowCopy){
-      logAndCount(f.id, {icon:'📋', type:'avatarcopy', text:'Avatar copying '+(allowCopy?'enabled':'disabled'), copyOld:prev.allowCopy, copyNew:allowCopy, ts:ts});
+      logAndCount(f.id, {icon:'📋', type:'avatarcopy', text:'Avatar copying '+(allowCopy?'enabled':'disabled'), copyOld:prev.allowCopy, copyNew:allowCopy, ts:ts, approxTs:true});
     }
 
     var prevState = prev.state||'';
     if(prevState && fState && prevState!==fState){
-      logAndCount(f.id, {icon:'⚡', type:'statechange', text:'State: '+prevState+' → '+fState, stateOld:prevState, stateNew:fState, ts:ts});
+      logAndCount(f.id, {icon:'⚡', type:'statechange', text:'State: '+prevState+' → '+fState, stateOld:prevState, stateNew:fState, ts:ts, approxTs:true});
     }
 
     var prevGroups = prev.groupTags||[];
@@ -2853,16 +2853,16 @@ function detectChanges(friends){
       var gAdded = groupTags.filter(function(g){ return prevGroups.indexOf(g)===-1; });
       var gRemoved = prevGroups.filter(function(g){ return groupTags.indexOf(g)===-1; });
       if(gAdded.length||gRemoved.length){
-        logAndCount(f.id, {icon:'👥', type:'groupchange', text:'Group membership changed'+(gAdded.length?' (+'+gAdded.length+')':'')+(gRemoved.length?' (-'+gRemoved.length+')':''), groupsAdded:gAdded, groupsRemoved:gRemoved, ts:ts});
+        logAndCount(f.id, {icon:'👥', type:'groupchange', text:'Group membership changed'+(gAdded.length?' (+'+gAdded.length+')':'')+(gRemoved.length?' (-'+gRemoved.length+')':''), groupsAdded:gAdded, groupsRemoved:gRemoved, ts:ts, approxTs:true});
       }
     }
 
     var prevTraveling = prev.traveling||'';
     if(prevTraveling!==traveling){
       if(traveling && !prevTraveling){
-        logAndCount(f.id, {icon:'✈️', type:'traveling', text:'Traveling to new instance...', travelDest:traveling, ts:ts});
+        logAndCount(f.id, {icon:'✈️', type:'traveling', text:'Traveling to new instance...', travelDest:traveling, ts:ts, approxTs:true});
       } else if(!traveling && prevTraveling){
-        logAndCount(f.id, {icon:'✈️', type:'arrived', text:'Arrived at destination', ts:ts});
+        logAndCount(f.id, {icon:'✈️', type:'arrived', text:'Arrived at destination', ts:ts, approxTs:true});
       }
     }
 
@@ -2910,12 +2910,12 @@ function detectChanges(friends){
           var changeNote = 'Changed instance in '+resolved.worldName;
           if(prev.resolved.type!==resolved.type) changeNote += ' ('+prev.resolved.type+' → '+resolved.type+')';
           if(isGroupInstance && !prev.resolved.groupId) changeNote = 'Created group instance in '+resolved.worldName;
-          logAndCount(f.id, {icon:'🔄', type:'instancechange', text:changeNote, world:{id:resolved.worldId,name:resolved.worldName}, instanceOld:prev.resolved.instanceId, instanceNew:resolved.instanceId, typeOld:prev.resolved.type, typeNew:resolved.type, groupOld:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, groupNew:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, isGroupCreate:isGroupInstance&&!prev.resolved.groupId, ts:ts});
+          logAndCount(f.id, {icon:'🔄', type:'instancechange', text:changeNote, world:{id:resolved.worldId,name:resolved.worldName}, instanceOld:prev.resolved.instanceId, instanceNew:resolved.instanceId, typeOld:prev.resolved.type, typeNew:resolved.type, groupOld:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, groupNew:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, isGroupCreate:isGroupInstance&&!prev.resolved.groupId, ts:ts, approxTs:true});
           sendDiscordWebhook(f.displayName||f.username, 'instancechange', changeNote);
         } else {
           // Different world — log leave + join as before
           if(prev.resolved && !prev.resolved.special){
-            logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label, world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts});
+            logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label, world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, ts:ts, approxTs:true});
             sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label);
           }
           if(!resolved.special){
@@ -2926,14 +2926,14 @@ function detectChanges(friends){
             if(isGroupInstance){
               joinText = 'Joined '+resolved.label+' (group: '+resolved.groupName+')'+withTxt;
             }
-            logAndCount(f.id, {icon:'~', type:'join', text:joinText, sub:mates.length?('With: '+mates.map(function(m){return m.name;}).join(', ')):null, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, companions:mates, isGroupInstance:isGroupInstance, ts:ts});
+            logAndCount(f.id, {icon:'~', type:'join', text:joinText, sub:mates.length?('With: '+mates.map(function(m){return m.name;}).join(', ')):null, world:{id:resolved.worldId,name:resolved.worldName}, instanceId:resolved.instanceId, instanceType:resolved.type, group:resolved.groupId?{id:resolved.groupId,name:resolved.groupName}:null, companions:mates, isGroupInstance:isGroupInstance, ts:ts, approxTs:true});
             // [v1.5.0] Activity alerts + world analytics + discord
             checkActivityAlerts(f.id, 'join', 'Joined '+resolved.label);
             recordWorldVisit(resolved.worldId, resolved.worldName, f.id, f.displayName||f.username);
             _sessionEventCount++;
             sendDiscordWebhook(f.displayName||f.username, 'join', 'Joined '+resolved.label);
           } else {
-            logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts});
+            logAndCount(f.id, {icon:'~', type:'join', text:resolved.label, ts:ts, approxTs:true});
           }
         }
         _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
@@ -3928,7 +3928,7 @@ function loadLog(friendId){
           '<div class="log-info">'+
             '<div class="log-txt">'+esc(e.text||'')+'</div>'+
             (e.sub ? '<div class="log-sub">'+esc(e.sub)+'</div>' : '')+
-            '<div class="log-when">'+ago(e.ts)+'<span class="log-exact-time" style="margin-left:6px">'+formatExactTime(e.ts)+'</span></div>'+
+            (e.approxTs ? '' : '<div class="log-when">'+ago(e.ts)+'<span class="log-exact-time" style="margin-left:6px">'+formatExactTime(e.ts)+'</span></div>')+
           '</div>'+
         '</div>'+
         buildLogDetail(e, entries, idx)+
@@ -5373,7 +5373,7 @@ function renderTimeline(list){
       html+='<span class="log-ic '+icCls+'" style="flex-shrink:0;width:20px;height:20px;font-size:.5rem">'+logIconChar(e)+'</span>';
       html+='<div style="flex:1;min-width:0">';
       html+='<div style="font-size:.6rem;color:var(--ink)"><span style="font-weight:600;color:var(--teal)">'+esc(e._friendName)+'</span> '+esc(e.text||'')+'</div>';
-      html+='<div style="font-size:.48rem;color:var(--mute);margin-top:1px">'+ago(e.ts)+'</div>';
+      html+=(e.approxTs ? '' : '<div style="font-size:.48rem;color:var(--mute);margin-top:1px">'+ago(e.ts)+'</div>');
       html+='</div></div>';
     });
     list.innerHTML=html;
