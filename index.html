@@ -1419,7 +1419,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.6</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.7</div>
     </div>
 
     <!-- Credential form -->
@@ -2938,6 +2938,32 @@ function detectChanges(friends){
 
     _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
   });
+
+  // [v1.8.7] Detect friends who were online but disappeared from the API response
+  if(_presenceSeeded){
+    var currentIds = {};
+    friends.forEach(function(f){ currentIds[f.id] = true; });
+    var presenceKeys = Object.keys(_presence);
+    for(var pi=0; pi<presenceKeys.length; pi++){
+      var pid = presenceKeys[pi];
+      if(_presence[pid].online && !currentIds[pid]){
+        var ts = new Date().toISOString();
+        var offPlat = _presence[pid].platform||'Unknown';
+        var offName = _presence[pid].displayName||pid;
+        if(_presence[pid].resolved && !_presence[pid].resolved.special){
+          logAndCount(pid, {icon:'-', type:'leave', text:'Left '+_presence[pid].resolved.label+' — went offline', world:{id:_presence[pid].resolved.worldId,name:_presence[pid].resolved.worldName}, instanceId:_presence[pid].resolved.instanceId, instanceType:_presence[pid].resolved.type, group:_presence[pid].resolved.groupId?{id:_presence[pid].resolved.groupId,name:_presence[pid].resolved.groupName}:null, platform:offPlat, lastStatus:_presence[pid].status||'', ts:ts});
+          sendDiscordWebhook(offName, 'leave', 'Left '+_presence[pid].resolved.label+' (went offline)');
+        } else {
+          logAndCount(pid, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:_presence[pid].status||'', ts:ts});
+          sendDiscordWebhook(offName, 'offline', 'Went offline');
+        }
+        trackSessionOffline(pid, ts);
+        _sessionEventCount++;
+        _presence[pid] = {online:false, location:'', status:_presence[pid].status||'', resolved:{special:'offline'}, avatar:_presence[pid].avatar||'', statusDesc:_presence[pid].statusDesc||'', platform:offPlat, bio:_presence[pid].bio||'', displayName:offName, profilePic:_presence[pid].profilePic||'', userIcon:_presence[pid].userIcon||'', bioLinks:_presence[pid].bioLinks||[], allowCopy:_presence[pid].allowCopy, state:_presence[pid].state||'', traveling:'', groupTags:_presence[pid].groupTags||[]};
+      }
+    }
+  }
+
   return Promise.all(jobs);
 }
 
