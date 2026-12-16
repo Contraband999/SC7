@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.0</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.1</div>
     </div>
 
     <!-- Credential form -->
@@ -1997,7 +1997,7 @@ input.shake{animation:quake .25s ease 2}
 <script>
 'use strict';
 
-var SC7_VERSION = '1.7.5';
+var SC7_VERSION = '1.8.1';
 var WORKER_URL = 'https://sc7-vrc.sharelink-1.workers.dev';
 var FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 var FIREBASE_API_KEY = 'AIzaSyDOkgvLCN5BkpYxbvza_LexYFG2wgRKc4c';
@@ -2402,6 +2402,7 @@ function apiWorld(worldId){ return vrcFetch('GET','/worlds/'+encodeURIComponent(
 function apiGroup(groupId){ return vrcFetch('GET','/groups/'+encodeURIComponent(groupId)); }
 function apiUser(userId){ return vrcFetch('GET','/users/'+encodeURIComponent(userId)); }
 function apiInstance(loc){ return vrcFetch('GET','/instances/'+encodeURIComponent(loc)); }
+function apiRepresentedGroup(userId){ return vrcFetch('GET','/users/'+encodeURIComponent(userId)+'/groups/represented'); }
 
 // ══ LOCATION PARSING + WORLD/GROUP NAME RESOLUTION ══
 function parseLocation(loc){
@@ -2709,6 +2710,38 @@ function isRecentlyChanged(id){
   return _recentChanges[id] && (Date.now() - _recentChanges[id]) < 300000;
 }
 
+// ── Represented group tracking ──
+var _repGroupMap = {}; // userId → {groupId, name} or null
+function checkRepresentedGroups(friends){
+  var online = friends.filter(function(f){ return isOnline(f); });
+  if(!online.length) return Promise.resolve();
+  var tasks = [];
+  online.forEach(function(f){
+    var task = apiRepresentedGroup(f.id).then(function(r){
+      var newRep = null;
+      if(r.status===200 && r.data && r.data.groupId && r.data.isRepresenting){
+        newRep = {groupId:r.data.groupId, name:r.data.name||r.data.shortCode||r.data.groupId};
+      }
+      var prev = _repGroupMap[f.id] || null;
+      var prevId = prev ? prev.groupId : null;
+      var newId = newRep ? newRep.groupId : null;
+      if(prevId !== newId){
+        var ts = new Date().toISOString();
+        if(newRep && !prev){
+          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Now representing: '+newRep.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts});
+        } else if(!newRep && prev){
+          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Stopped representing: '+prev.name, groupIdOld:prev.groupId, groupNameOld:prev.name, ts:ts});
+        } else if(newRep && prev){
+          logAndCount(f.id, {icon:'🏳️', type:'repgroup', text:'Representing: '+prev.name+' → '+newRep.name, groupIdOld:prev.groupId, groupNameOld:prev.name, groupId:newRep.groupId, groupName:newRep.name, ts:ts});
+        }
+      }
+      _repGroupMap[f.id] = newRep;
+    }).catch(function(){});
+    tasks.push(task);
+  });
+  return Promise.all(tasks);
+}
+
 function detectChanges(friends){
   var jobs = [];
   friends.forEach(function(f){
@@ -2926,6 +2959,7 @@ function logIconClass(e){
   if(t==='avatarcopy') return 'ic-status';
   if(t==='statechange') return 'ic-status';
   if(t==='groupchange') return 'ic-join';
+  if(t==='repgroup') return 'ic-join';
   if(t==='traveling') return 'ic-leave';
   if(t==='arrived') return 'ic-join';
   if(t==='instancechange') return 'ic-join';
@@ -2950,6 +2984,7 @@ function logIconChar(e){
   if(t==='avatarcopy') return '📋';
   if(t==='statechange') return '⚡';
   if(t==='groupchange') return '👥';
+  if(t==='repgroup') return '🏳️';
   if(t==='traveling') return '✈️';
   if(t==='arrived') return '✈️';
   if(t==='instancechange') return '🔄';
@@ -3799,6 +3834,12 @@ function buildLogDetail(e, entries, idx){
     if(e.groupsRemoved&&e.groupsRemoved.length){ html+='<div class="log-detail-row"><span class="log-detail-label">Left</span><span class="log-detail-val" style="color:var(--red);font-size:.5rem">'+e.groupsRemoved.map(function(g){return esc(g.replace('group_',''));}).join(', ')+'</span></div>'; }
     html+='</div>';
   }
+  if(type==='repgroup'){
+    html+='<div class="log-detail">';
+    if(e.groupName) html+='<div class="log-detail-row"><span class="log-detail-label">Group</span><span class="log-detail-val" style="color:var(--green)">'+esc(e.groupName)+'</span></div>';
+    if(e.groupNameOld) html+='<div class="log-detail-row"><span class="log-detail-label">Previous</span><span class="log-detail-val" style="color:var(--red)">'+esc(e.groupNameOld)+'</span></div>';
+    html+='</div>';
+  }
   // [v1.7.5] Traveling
   if(type==='traveling'){
     html+='<div class="log-detail">';
@@ -3909,7 +3950,7 @@ function loadFriends(){
     // Update browser tab title
     document.title = 'SC7 (' + res[0].length + ' online)';
     updateLastSeen();
-    return detectChanges(_friends).then(function(){ renderFriends(); });
+    return detectChanges(_friends).then(function(){ renderFriends(); checkRepresentedGroups(_friends); });
   });
 }
 
