@@ -1417,7 +1417,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.7.9</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.0</div>
     </div>
 
     <!-- Credential form -->
@@ -2753,52 +2753,46 @@ function detectChanges(friends){
 
     var ts = new Date().toISOString();
 
+    // [v1.5.1] Property change checks run FIRST so they are never skipped
+    // by early returns in online/offline or location-change blocks
     if(prev.status!==st && (st || prev.status)){
       logAndCount(f.id, {icon:'>', type:'status', text:'Status → '+(st||'(cleared)'), statusOld:prev.status||null, statusNew:st||null, ts:ts});
     }
 
-    // [v1.2.8] Track status description changes
-    if(prev.statusDesc!==statusDesc && (statusDesc || prev.statusDesc)){
+    if((prev.statusDesc||'')!==statusDesc && (statusDesc || (prev.statusDesc||''))){
       logAndCount(f.id, {icon:'💬', type:'statusmsg', text:'Status message: '+(statusDesc?'"'+statusDesc+'"':'(cleared)'), statusOld:prev.statusDesc||'(none)', statusNew:statusDesc||'(cleared)', ts:ts});
     }
 
-    // [v1.2.8] Track avatar changes
-    if(prev.avatar && prev.avatar!==avatar && avatar){
+    if((prev.avatar||'') && prev.avatar!==avatar && avatar){
       logAndCount(f.id, {icon:'🎭', type:'avatar', text:'Changed avatar', avatarOld:prev.avatar, avatarNew:avatar, ts:ts});
     }
 
-    // [v1.3.8] Track platform changes
     var prevPlat = prev.platform||'';
     var nowPlat = (f.last_platform||f.platform||'');
     if(prevPlat && nowPlat && prevPlat!==nowPlat){
       logAndCount(f.id, {icon:'💻', type:'platform', text:'Platform: '+prevPlat+' → '+nowPlat, ts:ts});
     }
 
-    // [v1.7.2] Track bio changes
     var prevBio = prev.bio||'';
     if(prevBio!==bio && (bio || prevBio)){
       logAndCount(f.id, {icon:'📝', type:'bio', text:'Bio updated', bioOld:prevBio||'(empty)', bioNew:bio||'(cleared)', ts:ts});
     }
 
-    // [v1.7.2] Track display name changes
     var prevName = prev.displayName||'';
     if(prevName && dname && prevName!==dname){
       logAndCount(f.id, {icon:'✏️', type:'namechange', text:'Name: '+prevName+' → '+dname, nameOld:prevName, nameNew:dname, ts:ts});
     }
 
-    // [v1.7.5] Track profile picture changes
     var prevPic = prev.profilePic||'';
     if(prevPic!==profPic && (profPic || prevPic)){
       logAndCount(f.id, {icon:'🖼️', type:'profilepic', text:'Profile picture '+(profPic?'changed':'removed'), picOld:prevPic||'(none)', picNew:profPic||'(removed)', ts:ts});
     }
 
-    // [v1.7.5] Track user icon changes
     var prevIcon = prev.userIcon||'';
     if(prevIcon!==uIcon && (uIcon || prevIcon)){
       logAndCount(f.id, {icon:'🏷️', type:'usericon', text:'User icon '+(uIcon?'changed':'removed'), iconOld:prevIcon||'(none)', iconNew:uIcon||'(removed)', ts:ts});
     }
 
-    // [v1.7.5] Track bio links changes
     var prevLinks = prev.bioLinks||[];
     var linksChanged = prevLinks.length!==bioLinks.length || prevLinks.some(function(l,i){ return l!==bioLinks[i]; });
     if(linksChanged && (bioLinks.length||prevLinks.length)){
@@ -2807,18 +2801,15 @@ function detectChanges(friends){
       logAndCount(f.id, {icon:'🔗', type:'biolinks', text:'Bio links updated'+(added.length?' (+'+added.length+')':'')+(removed.length?' (-'+removed.length+')':''), linksOld:prevLinks, linksNew:bioLinks, linksAdded:added, linksRemoved:removed, ts:ts});
     }
 
-    // [v1.7.5] Track avatar copying permission changes
     if(prev.allowCopy!==undefined && allowCopy!==undefined && prev.allowCopy!==allowCopy){
       logAndCount(f.id, {icon:'📋', type:'avatarcopy', text:'Avatar copying '+(allowCopy?'enabled':'disabled'), copyOld:prev.allowCopy, copyNew:allowCopy, ts:ts});
     }
 
-    // [v1.7.5] Track state changes (online/active/etc)
     var prevState = prev.state||'';
     if(prevState && fState && prevState!==fState){
       logAndCount(f.id, {icon:'⚡', type:'statechange', text:'State: '+prevState+' → '+fState, stateOld:prevState, stateNew:fState, ts:ts});
     }
 
-    // [v1.7.5] Track group membership changes (group_ tags)
     var prevGroups = prev.groupTags||[];
     var groupsChanged = prevGroups.length!==groupTags.length || prevGroups.some(function(g,i){ return g!==groupTags[i]; });
     if(groupsChanged && (groupTags.length||prevGroups.length)){
@@ -2829,7 +2820,6 @@ function detectChanges(friends){
       }
     }
 
-    // [v1.7.5] Track traveling state
     var prevTraveling = prev.traveling||'';
     if(prevTraveling!==traveling){
       if(traveling && !prevTraveling){
@@ -2839,6 +2829,7 @@ function detectChanges(friends){
       }
     }
 
+    // Online/offline transitions — property checks already ran above
     if(prev.online!==nowOnline){
       if(nowOnline){
         var onPlat = platformLabel(f)||'Unknown';
@@ -2846,7 +2837,6 @@ function detectChanges(friends){
         var onStatusDesc = f.statusDescription||'';
         logAndCount(f.id, {icon:'+', type:'online', text:'Came online on '+onPlat, platform:onPlat, userStatus:onStatus, statusDesc:onStatusDesc, ts:ts});
         playNotifSound();
-        // [v1.5.0] Activity alerts + session tracking + discord
         checkActivityAlerts(f.id, 'online', 'Came online');
         trackSessionOnline(f.id, ts);
         _sessionEventCount++;
@@ -2860,14 +2850,15 @@ function detectChanges(friends){
           logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:prev.status||'', ts:ts});
           sendDiscordWebhook(f.displayName||f.username, 'offline', 'Went offline');
         }
-        // [v1.5.0] Session tracking
         trackSessionOffline(f.id, ts);
         _sessionEventCount++;
-        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:'', groupTags:groupTags};
+        // [v1.5.1] Store avatar+statusDesc in offline state so changes are tracked across offline
+        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:'', groupTags:groupTags};
       }
       return;
     }
 
+    // Location change — property checks already ran above
     if(nowOnline && prev.location!==loc){
       var job = resolveLocation(loc).then(function(resolved){
         // [v1.7.5] Detect same-world instance change vs different world
