@@ -1419,7 +1419,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.7</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.8.8</div>
     </div>
 
     <!-- Credential form -->
@@ -2767,12 +2767,14 @@ function detectChanges(friends){
     var groupTags = [];
     if(f.tags&&f.tags.length){ f.tags.forEach(function(t){ if(t.indexOf('group_')===0) groupTags.push(t); }); }
     groupTags.sort();
+    // [v1.8.8] Use last_login from API for accurate event timestamps
+    var fLogin = f.last_login||f.last_activity||'';
     if(!prev){
       resolveLocation(loc).then(function(resolved){
-        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
+        _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags, lastLogin:fLogin};
         // [v1.8.6] Only log snapshots after presence is seeded (not on first load/refresh)
         if(nowOnline && _presenceSeeded){
-          var initTs = new Date().toISOString();
+          var initTs = fLogin || new Date().toISOString();
           var snapPlat = platformLabel(f)||'Unknown';
           var snapStatus = f.status||'active';
           var snapStatusDesc = f.statusDescription||'';
@@ -2867,28 +2869,32 @@ function detectChanges(friends){
     // Online/offline transitions — property checks already ran above
     if(prev.online!==nowOnline){
       if(nowOnline){
+        // [v1.8.8] Use last_login for accurate online time
+        var onTs = fLogin || ts;
         var onPlat = platformLabel(f)||'Unknown';
         var onStatus = f.status||'active';
         var onStatusDesc = f.statusDescription||'';
-        logAndCount(f.id, {icon:'+', type:'online', text:'Came online on '+onPlat, platform:onPlat, userStatus:onStatus, statusDesc:onStatusDesc, ts:ts});
+        logAndCount(f.id, {icon:'+', type:'online', text:'Came online on '+onPlat, platform:onPlat, userStatus:onStatus, statusDesc:onStatusDesc, ts:onTs});
         playNotifSound();
         checkActivityAlerts(f.id, 'online', 'Came online');
-        trackSessionOnline(f.id, ts);
+        trackSessionOnline(f.id, onTs);
         _sessionEventCount++;
         sendDiscordWebhook(f.displayName||f.username, 'online', 'Came online');
       } else {
+        // [v1.8.8] Use last_login for accurate offline time (last time they were seen)
+        var offTs = fLogin || ts;
         var offPlat = platformLabel(f)||prev.platform||'Unknown';
         if(prev.resolved && !prev.resolved.special){
-          logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label+' — went offline', world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, platform:offPlat, lastStatus:prev.status||'', ts:ts});
+          logAndCount(f.id, {icon:'-', type:'leave', text:'Left '+prev.resolved.label+' — went offline', world:{id:prev.resolved.worldId,name:prev.resolved.worldName}, instanceId:prev.resolved.instanceId, instanceType:prev.resolved.type, group:prev.resolved.groupId?{id:prev.resolved.groupId,name:prev.resolved.groupName}:null, platform:offPlat, lastStatus:prev.status||'', ts:offTs});
           sendDiscordWebhook(f.displayName||f.username, 'leave', 'Left '+prev.resolved.label+' (went offline)');
         } else {
-          logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:prev.status||'', ts:ts});
+          logAndCount(f.id, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:prev.status||'', ts:offTs});
           sendDiscordWebhook(f.displayName||f.username, 'offline', 'Went offline');
         }
-        trackSessionOffline(f.id, ts);
+        trackSessionOffline(f.id, offTs);
         _sessionEventCount++;
         // [v1.5.1] Store avatar+statusDesc in offline state so changes are tracked across offline
-        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:'', groupTags:groupTags};
+        _presence[f.id] = {online:false, location:loc, status:st, resolved:{special:'offline'}, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:'', groupTags:groupTags, lastLogin:fLogin};
       }
       return;
     }
@@ -2936,7 +2942,7 @@ function detectChanges(friends){
       return;
     }
 
-    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags};
+    _presence[f.id] = {online:nowOnline, location:loc, status:st, resolved:prev.resolved, avatar:avatar, statusDesc:statusDesc, platform:plat, bio:bio, displayName:dname, profilePic:profPic, userIcon:uIcon, bioLinks:bioLinks, allowCopy:allowCopy, state:fState, traveling:traveling, groupTags:groupTags, lastLogin:fLogin};
   });
 
   // [v1.8.7] Detect friends who were online but disappeared from the API response
@@ -2947,19 +2953,20 @@ function detectChanges(friends){
     for(var pi=0; pi<presenceKeys.length; pi++){
       var pid = presenceKeys[pi];
       if(_presence[pid].online && !currentIds[pid]){
-        var ts = new Date().toISOString();
+        // [v1.8.8] Use stored lastLogin for accurate offline time
+        var missTs = _presence[pid].lastLogin || new Date().toISOString();
         var offPlat = _presence[pid].platform||'Unknown';
         var offName = _presence[pid].displayName||pid;
         if(_presence[pid].resolved && !_presence[pid].resolved.special){
-          logAndCount(pid, {icon:'-', type:'leave', text:'Left '+_presence[pid].resolved.label+' — went offline', world:{id:_presence[pid].resolved.worldId,name:_presence[pid].resolved.worldName}, instanceId:_presence[pid].resolved.instanceId, instanceType:_presence[pid].resolved.type, group:_presence[pid].resolved.groupId?{id:_presence[pid].resolved.groupId,name:_presence[pid].resolved.groupName}:null, platform:offPlat, lastStatus:_presence[pid].status||'', ts:ts});
+          logAndCount(pid, {icon:'-', type:'leave', text:'Left '+_presence[pid].resolved.label+' — went offline', world:{id:_presence[pid].resolved.worldId,name:_presence[pid].resolved.worldName}, instanceId:_presence[pid].resolved.instanceId, instanceType:_presence[pid].resolved.type, group:_presence[pid].resolved.groupId?{id:_presence[pid].resolved.groupId,name:_presence[pid].resolved.groupName}:null, platform:offPlat, lastStatus:_presence[pid].status||'', ts:missTs});
           sendDiscordWebhook(offName, 'leave', 'Left '+_presence[pid].resolved.label+' (went offline)');
         } else {
-          logAndCount(pid, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:_presence[pid].status||'', ts:ts});
+          logAndCount(pid, {icon:'-', type:'offline', text:'Went offline', platform:offPlat, lastStatus:_presence[pid].status||'', ts:missTs});
           sendDiscordWebhook(offName, 'offline', 'Went offline');
         }
-        trackSessionOffline(pid, ts);
+        trackSessionOffline(pid, missTs);
         _sessionEventCount++;
-        _presence[pid] = {online:false, location:'', status:_presence[pid].status||'', resolved:{special:'offline'}, avatar:_presence[pid].avatar||'', statusDesc:_presence[pid].statusDesc||'', platform:offPlat, bio:_presence[pid].bio||'', displayName:offName, profilePic:_presence[pid].profilePic||'', userIcon:_presence[pid].userIcon||'', bioLinks:_presence[pid].bioLinks||[], allowCopy:_presence[pid].allowCopy, state:_presence[pid].state||'', traveling:'', groupTags:_presence[pid].groupTags||[]};
+        _presence[pid] = {online:false, location:'', status:_presence[pid].status||'', resolved:{special:'offline'}, avatar:_presence[pid].avatar||'', statusDesc:_presence[pid].statusDesc||'', platform:offPlat, bio:_presence[pid].bio||'', displayName:offName, profilePic:_presence[pid].profilePic||'', userIcon:_presence[pid].userIcon||'', bioLinks:_presence[pid].bioLinks||[], allowCopy:_presence[pid].allowCopy, state:_presence[pid].state||'', traveling:'', groupTags:_presence[pid].groupTags||[], lastLogin:_presence[pid].lastLogin||''};
       }
     }
   }
