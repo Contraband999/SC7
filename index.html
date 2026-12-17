@@ -1424,7 +1424,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.10.0</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.11.0</div>
     </div>
 
     <!-- Credential form -->
@@ -1544,7 +1544,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.10.0</span>
+        <span class="ver-tag">v1.11.0</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1650,7 +1650,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.10.0</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.11.0</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1661,7 +1661,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.10.0<br>
+      SC7 Activity Logger &bull; v1.11.0<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1682,7 +1682,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.10.0</span>
+        <span class="ver-tag">v1.11.0</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -2188,10 +2188,10 @@ var _lastOnlineMap = {}; // track last-seen timestamps
 // ══ [v1.5.0] ACTIVITY ALERTS ══
 var _activityAlerts = {}; // {friendId: {online:bool, offline:bool, avatar:bool, status:bool, statusmsg:bool, platform:bool, bio:bool, namechange:bool, profilepic:bool, usericon:bool, biolinks:bool, avatarcopy:bool, statechange:bool, groupchange:bool, traveling:bool, join:bool, leave:bool, instancechange:bool, repgroup:bool, all:bool}}
 try{ _activityAlerts = JSON.parse(localStorage.getItem('sc7_alerts')||'{}'); }catch(e){}
-function saveAlerts(){ try{ localStorage.setItem('sc7_alerts', JSON.stringify(_activityAlerts)); }catch(e){} }
-// [v1.10.0] All alert toggle keys
+function saveAlerts(){ try{ localStorage.setItem('sc7_alerts', JSON.stringify(_activityAlerts)); }catch(e){} syncPushAlertConfig(); }
+// [v1.11.0] All alert toggle keys
 var _alertKeys = ['online','offline','avatar','status','statusmsg','platform','bio','namechange','profilepic','usericon','biolinks','avatarcopy','statechange','groupchange','traveling','join','leave','instancechange','repgroup'];
-// [v1.10.0] Browser Notification API
+// [v1.11.0] Browser Notification API
 var _notifPermission = 'default';
 try{ _notifPermission = Notification.permission; }catch(e){}
 function requestNotifPermission(){
@@ -2209,6 +2209,118 @@ function sendBrowserNotif(title, body){
     setTimeout(function(){ n.close(); }, 8000);
   }catch(e){}
 }
+
+// ══ [v1.11.0] WEB PUSH — background notifications even when tab is closed ══
+var PUSH_WORKER_URL = 'https://sc7-push.sharelink-1.workers.dev';
+var VAPID_PUBLIC_KEY = 'BAupFj7jSio40uuEc04Fl_hLYhI_oL43VyKvoelg9QZT0Mte06XDLKVUgxBo5TtFCPnbbyV5dHUNbg-WvcKSRcQ';
+var _pushSubscription = null;
+var _pushEnabled = false;
+try{ _pushEnabled = localStorage.getItem('sc7_push_enabled')==='1'; }catch(e){}
+
+function urlBase64ToUint8Array(base64String) {
+  var padding = '='.repeat((4 - base64String.length % 4) % 4);
+  var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  var rawData = atob(base64);
+  var outputArray = new Uint8Array(rawData.length);
+  for (var i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve(null);
+  return navigator.serviceWorker.register('./sw.js').then(function(reg) {
+    return navigator.serviceWorker.ready;
+  }).catch(function(err) {
+    console.warn('SW registration failed:', err);
+    return null;
+  });
+}
+
+function subscribeToPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    toast('Push notifications not supported in this browser','251,113,133',3000);
+    return Promise.resolve(null);
+  }
+  return navigator.serviceWorker.ready.then(function(reg) {
+    return reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    });
+  }).then(function(sub) {
+    _pushSubscription = sub;
+    return sub;
+  }).catch(function(err) {
+    console.warn('Push subscribe failed:', err);
+    toast('Push subscribe failed — check notification permissions','251,113,133',3000);
+    return null;
+  });
+}
+
+function sendPushSubscriptionToBackend() {
+  if (!_pushSubscription || !_authCookie) return Promise.resolve();
+  var subJson = _pushSubscription.toJSON();
+  return fetch(PUSH_WORKER_URL + '/subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      subscription: subJson,
+      authCookie: _authCookie,
+      alertConfig: _activityAlerts
+    })
+  }).then(function(r) { return r.json(); }).then(function(d) {
+    if (d.ok) {
+      _pushEnabled = true;
+      try{ localStorage.setItem('sc7_push_enabled','1'); }catch(e){}
+    }
+  }).catch(function(err) {
+    console.warn('Push backend sync failed:', err);
+  });
+}
+
+function unsubscribeFromPush() {
+  if (!_pushSubscription) return Promise.resolve();
+  var endpoint = _pushSubscription.endpoint;
+  return _pushSubscription.unsubscribe().then(function() {
+    _pushSubscription = null;
+    _pushEnabled = false;
+    try{ localStorage.setItem('sc7_push_enabled','0'); }catch(e){}
+    return fetch(PUSH_WORKER_URL + '/unsubscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: endpoint })
+    });
+  }).catch(function(err) {
+    console.warn('Push unsubscribe failed:', err);
+  });
+}
+
+function syncPushAlertConfig() {
+  if (!_pushSubscription || !_pushEnabled) return;
+  var subJson = _pushSubscription.toJSON();
+  fetch(PUSH_WORKER_URL + '/update-config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint: subJson.endpoint, alertConfig: _activityAlerts })
+  }).catch(function(err) { console.warn('Push config sync failed:', err); });
+}
+
+function syncPushAuthCookie() {
+  if (!_pushSubscription || !_pushEnabled || !_authCookie) return;
+  var subJson = _pushSubscription.toJSON();
+  fetch(PUSH_WORKER_URL + '/update-auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint: subJson.endpoint, authCookie: _authCookie })
+  }).catch(function(err) { console.warn('Push auth sync failed:', err); });
+}
+
+// Auto-register SW on page load
+registerServiceWorker().then(function(reg) {
+  if (!reg) return;
+  return reg.pushManager.getSubscription();
+}).then(function(sub) {
+  if (sub) _pushSubscription = sub;
+});
 
 // ══ [v1.5.0] FRIEND GROUPS / TAGS ══
 var _friendTags = {}; // {friendId: ['close friends','work',...]}
@@ -3957,7 +4069,7 @@ function buildLogDetail(e, entries, idx){
   return html;
 }
 
-// [v1.10.0] Cache log data for search/export
+// [v1.11.0] Cache log data for search/export
 var _logCache = {}; // {friendId: entries[]}
 function loadLog(friendId, searchQuery){
   var c = document.getElementById('fl-entries-'+friendId);
@@ -4348,6 +4460,16 @@ function onLoginOk(userData){
     var st = document.getElementById('soundToggle');
     if(st) st.classList.add('sound-on');
   }
+  // [v1.11.0] Auto-subscribe to push notifications on login
+  if(_pushEnabled && _pushSubscription) {
+    sendPushSubscriptionToBackend();
+  } else if(_pushEnabled && !_pushSubscription) {
+    subscribeToPush().then(function(sub) {
+      if(sub) sendPushSubscriptionToBackend();
+    });
+  }
+  // Always sync auth cookie to push backend on login
+  syncPushAuthCookie();
 }
 
 // ══ SIGN OUT ══
@@ -5029,7 +5151,7 @@ document.getElementById('friendsList').addEventListener('click', function(e){
     });
     return;
   }
-  // [v1.10.0] Export log button
+  // [v1.11.0] Export log button
   var exportBtn = e.target.closest('[data-export-log]');
   if(exportBtn){
     e.stopPropagation();
@@ -5041,7 +5163,7 @@ document.getElementById('friendsList').addEventListener('click', function(e){
   }
 });
 
-// [v1.10.0] Log search input delegation
+// [v1.11.0] Log search input delegation
 document.addEventListener('input', function(e){
   if(!e.target.classList.contains('log-search-input')) return;
   var fid = e.target.dataset.searchFid;
@@ -5050,7 +5172,7 @@ document.addEventListener('input', function(e){
   e.target._debounce = setTimeout(function(){ loadLog(fid, q||null); }, 200);
 });
 
-// [v1.10.0] Export picker dialog
+// [v1.11.0] Export picker dialog
 function showExportPicker(friendId, friendName){
   var existing = document.querySelector('.export-picker-overlay');
   if(existing) existing.remove();
@@ -6256,7 +6378,7 @@ function showAlertToast(friendName, detail){
 function checkActivityAlerts(friendId, type, detail){
   var cfg = _activityAlerts[friendId];
   if(!cfg) return;
-  // [v1.10.0] Check "all" toggle or specific type toggle
+  // [v1.11.0] Check "all" toggle or specific type toggle
   // Map old 'world' key to 'join' for backwards compat
   var typeKey = type;
   if(type==='join' && !cfg.join && cfg.world) typeKey = 'world';
@@ -6272,12 +6394,12 @@ function checkActivityAlerts(friendId, type, detail){
 function openAlertConfig(){
   var existing = document.querySelector('.alert-cfg-overlay');
   if(existing) existing.remove();
-  // [v1.10.0] Request notification permission on first open
+  // [v1.11.0] Request notification permission on first open
   requestNotifPermission();
   var overlay = document.createElement('div');
   overlay.className = 'alert-cfg-overlay';
   var friends = _friends.slice().sort(function(a,b){ return a.displayName.localeCompare(b.displayName); });
-  // [v1.10.0] Grouped alert categories
+  // [v1.11.0] Grouped alert categories
   var alertGroups = [
     {name:'Activity', keys:['online','offline']},
     {name:'Profile', keys:['avatar','status','statusmsg','bio','namechange','profilepic','usericon']},
@@ -6289,7 +6411,14 @@ function openAlertConfig(){
   html += '<h3>🔔 Activity Alerts</h3>';
   html += '<div style="font-size:.55rem;color:var(--dim);margin-bottom:6px">Get notified for any change a friend makes. Toggle per friend, per event type.</div>';
   var notifStatus = _notifPermission==='granted' ? '<span style="color:var(--green)">✓ Browser notifications on</span>' : (_notifPermission==='denied' ? '<span style="color:var(--red)">✗ Browser notifications blocked</span>' : '<span style="color:var(--amber)">⚠ Browser notifications not enabled</span>');
-  html += '<div style="font-size:.48rem;margin-bottom:10px">'+notifStatus+'</div>';
+  html += '<div style="font-size:.48rem;margin-bottom:8px">'+notifStatus+'</div>';
+  // [v1.11.0] Background push toggle
+  var pushSupported = ('serviceWorker' in navigator) && ('PushManager' in window);
+  var pushStatusText = !pushSupported ? '<span style="color:var(--dim)">Push not supported</span>' : (_pushEnabled ? '<span style="color:var(--green)">✓ Background push on</span>' : '<span style="color:var(--dim)">Background push off</span>');
+  html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:6px 8px;border-radius:6px;background:var(--glass);border:1px solid var(--border)">';
+  html += '<div style="flex:1"><div style="font-size:.52rem;font-weight:700;color:var(--ink)">🔔 Background Push</div><div style="font-size:.4rem;color:var(--dim)">Get alerts even when SC7 tab is closed</div><div style="font-size:.4rem;margin-top:2px">'+pushStatusText+'</div></div>';
+  html += '<div class="alert-cfg-toggle'+(_pushEnabled?' on':'')+'" id="pushToggle"'+(pushSupported?'':' data-disabled="1"')+'></div>';
+  html += '</div>';
   html += '<div style="display:flex;gap:6px;margin-bottom:12px"><input type="text" id="alertSearchInput" placeholder="Search friends…" style="flex:1;font-size:.55rem;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--ink)"></div>';
   html += '<div id="alertFriendList" style="max-height:40vh;overflow-y:auto">';
   friends.forEach(function(f){
@@ -6321,6 +6450,29 @@ function openAlertConfig(){
   overlay.innerHTML = html;
   overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
   document.body.appendChild(overlay);
+
+  // [v1.11.0] Push toggle logic
+  var pushTog = document.getElementById('pushToggle');
+  if(pushTog && pushTog.getAttribute('data-disabled')!=='1'){
+    pushTog.addEventListener('click', function(){
+      if(_pushEnabled){
+        unsubscribeFromPush().then(function(){
+          pushTog.classList.remove('on');
+          toast('Background push disabled','255,160,80');
+        });
+      } else {
+        requestNotifPermission();
+        subscribeToPush().then(function(sub){
+          if(sub){
+            sendPushSubscriptionToBackend().then(function(){
+              pushTog.classList.add('on');
+              toast('Background push enabled — you\'ll get alerts even when SC7 is closed','134,239,172',4000);
+            });
+          }
+        });
+      }
+    });
+  }
 
   // Toggle logic
   overlay.querySelectorAll('.alert-cfg-toggle').forEach(function(tog){
