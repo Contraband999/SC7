@@ -1424,7 +1424,7 @@ input.shake{animation:quake .25s ease 2}
       </div>
       <h1 style="letter-spacing:.08em">SC7</h1>
       <div class="brand-sub">VRChat Activity Logger</div>
-      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.11.5</div>
+      <div class="brand-sys"><span class="sys-dot"></span> SYS-ONLINE &bull; SECURE &bull; v1.11.6</div>
     </div>
 
     <!-- Credential form -->
@@ -1544,7 +1544,7 @@ input.shake{animation:quake .25s ease 2}
         </div>
         <span class="session-timer" id="sessionTimer">0m</span>
         <span class="bar-refresh-time" id="lastRefreshTime"></span>
-        <span class="ver-tag">v1.11.5</span>
+        <span class="ver-tag">v1.11.6</span>
         <button class="view-toggle" id="reloadBtn" title="Reload page" style="font-size:.6rem">🔄</button>
         <button class="sound-toggle" id="soundToggle" title="Notification sound">🔇</button>
         <button class="view-toggle" id="themeToggle" title="Toggle theme" style="font-size:.6rem">🌙</button>
@@ -1650,7 +1650,7 @@ input.shake{animation:quake .25s ease 2}
 
     <!-- Version info panel -->
     <div class="version-panel" id="versionPanel">
-      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.11.5</span></div>
+      <div class="vp-row"><span class="vp-label">Version</span><span class="vp-val" id="vpVersion">v1.11.6</span></div>
       <div class="vp-row"><span class="vp-label">Session</span><span class="vp-val amber" id="vpSession">0m</span></div>
       <div class="vp-row"><span class="vp-label">Events tracked</span><span class="vp-val purple" id="vpEvents">0</span></div>
       <div class="vp-row"><span class="vp-label">Friends loaded</span><span class="vp-val" id="vpFriends">0</span></div>
@@ -1661,7 +1661,7 @@ input.shake{animation:quake .25s ease 2}
     </div>
 
     <div class="app-footer">
-      SC7 Activity Logger &bull; v1.11.5<br>
+      SC7 Activity Logger &bull; v1.11.6<br>
       Built for VRChat companion tracking
       <div style="margin-top:6px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <span style="font-size:.45rem;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:2px" onclick="showKbdHelp()">Keyboard shortcuts</span>
@@ -1682,7 +1682,7 @@ input.shake{animation:quake .25s ease 2}
     <div class="bar-inner">
       <div class="bar-logo">SC7 — Operator</div>
       <div class="bar-actions">
-        <span class="ver-tag">v1.11.5</span>
+        <span class="ver-tag">v1.11.6</span>
         <button class="btn-sm purple" id="opRefreshBtn">&#8635; Refresh</button>
         <button class="btn-sm danger" id="opSignOutBtn">Sign out</button>
       </div>
@@ -2214,9 +2214,9 @@ var _lastOnlineMap = {}; // track last-seen timestamps
 var _activityAlerts = {}; // {friendId: {online:bool, offline:bool, avatar:bool, status:bool, statusmsg:bool, platform:bool, bio:bool, namechange:bool, profilepic:bool, usericon:bool, biolinks:bool, avatarcopy:bool, statechange:bool, groupchange:bool, traveling:bool, join:bool, leave:bool, instancechange:bool, repgroup:bool, all:bool}}
 try{ _activityAlerts = JSON.parse(localStorage.getItem('sc7_alerts')||'{}'); }catch(e){}
 function saveAlerts(){ try{ localStorage.setItem('sc7_alerts', JSON.stringify(_activityAlerts)); }catch(e){} syncPushAlertConfig(); }
-// [v1.11.5] All alert toggle keys
+// [v1.11.6] All alert toggle keys
 var _alertKeys = ['online','offline','avatar','status','statusmsg','platform','bio','namechange','profilepic','usericon','biolinks','avatarcopy','statechange','groupchange','traveling','join','leave','instancechange','repgroup'];
-// [v1.11.5] Browser Notification API
+// [v1.11.6] Browser Notification API
 var _notifPermission = 'default';
 try{ _notifPermission = Notification.permission; }catch(e){}
 function requestNotifPermission(){
@@ -2235,7 +2235,7 @@ function sendBrowserNotif(title, body){
   }catch(e){}
 }
 
-// ══ [v1.11.5] WEB PUSH — background notifications even when tab is closed ══
+// ══ [v1.11.6] WEB PUSH — background notifications even when tab is closed ══
 var PUSH_WORKER_URL = 'https://sc7-push.sharelink-1.workers.dev';
 var VAPID_PUBLIC_KEY = 'BAupFj7jSio40uuEc04Fl_hLYhI_oL43VyKvoelg9QZT0Mte06XDLKVUgxBo5TtFCPnbbyV5dHUNbg-WvcKSRcQ';
 var _pushSubscription = null;
@@ -4095,7 +4095,7 @@ function buildLogDetail(e, entries, idx){
   return html;
 }
 
-// [v1.11.5] Cache log data for search/export
+// [v1.11.6] Cache log data for search/export
 var _logCache = {}; // {friendId: entries[]}
 function loadLog(friendId, searchQuery){
   var c = document.getElementById('fl-entries-'+friendId);
@@ -4307,7 +4307,7 @@ document.getElementById('opToggle').addEventListener('click', function(){
   card.style.flexDirection = 'column';
 });
 
-// [v1.11.5] Brute-force protection
+// [v1.11.6] Brute-force protection
 var _opFails = 0;
 var _opLockUntil = 0;
 function opLockRemaining(){
@@ -4529,7 +4529,7 @@ function onLoginOk(userData){
     var st = document.getElementById('soundToggle');
     if(st) st.classList.add('sound-on');
   }
-  // [v1.11.5] Auto-subscribe to push notifications on login
+  // [v1.11.6] Auto-subscribe to push notifications on login
   if(_pushEnabled && _pushSubscription) {
     sendPushSubscriptionToBackend();
   } else if(_pushEnabled && !_pushSubscription) {
@@ -4848,7 +4848,7 @@ function loadOpSessions(){
   });
 }
 
-// ══ [v1.11.5] SESSION COOKIES VIEWER + ACCOUNT SWITCHER ══
+// ══ [v1.11.6] SESSION COOKIES VIEWER + ACCOUNT SWITCHER ══
 var _cookiesVisible = false;
 var _cookieData = null;
 var _cookieListener = null;
@@ -4856,7 +4856,9 @@ var _cookieListener = null;
 function opLoadCookies(){
   var el = document.getElementById('opCookieList');
   el.innerHTML = '<div class="log-nil">Loading…</div>';
-  fbGetSessions().then(function(data){
+  ensureAuth().then(function(){
+    return fbGetSessions();
+  }).then(function(data){
     if(data && data.error) data = null;
     _cookieData = data;
     renderCookies();
@@ -4891,7 +4893,9 @@ function renderCookies(){
 function opLoadSwitcher(){
   var el = document.getElementById('opSwitcherList');
   el.innerHTML = '<div class="log-nil">Loading…</div>';
-  fbGetSessions().then(function(data){
+  ensureAuth().then(function(){
+    return fbGetSessions();
+  }).then(function(data){
     if(data && data.error) data = null;
     if(!data || typeof data !== 'object' || !Object.keys(data).length){
       el.innerHTML = '<div class="log-nil">No accounts available.</div>';
@@ -4953,7 +4957,7 @@ function startCookieListener(){
     var url = fbUrl('sc7/sessions') + '?orderBy="$key"&limitToLast=100';
     _cookieListener = setInterval(function(){
       if(document.getElementById('opView').style.display === 'flex'){
-        fbGetSessions().then(function(data){
+        ensureAuth().then(function(){ return fbGetSessions(); }).then(function(data){
           if(data && data.error) data = null;
           var newJson = JSON.stringify(data || {});
           var oldJson = JSON.stringify(_cookieData || {});
@@ -5339,7 +5343,7 @@ document.getElementById('friendsList').addEventListener('click', function(e){
     });
     return;
   }
-  // [v1.11.5] Export log button
+  // [v1.11.6] Export log button
   var exportBtn = e.target.closest('[data-export-log]');
   if(exportBtn){
     e.stopPropagation();
@@ -5351,7 +5355,7 @@ document.getElementById('friendsList').addEventListener('click', function(e){
   }
 });
 
-// [v1.11.5] Log search input delegation
+// [v1.11.6] Log search input delegation
 document.addEventListener('input', function(e){
   if(!e.target.classList.contains('log-search-input')) return;
   var fid = e.target.dataset.searchFid;
@@ -5360,7 +5364,7 @@ document.addEventListener('input', function(e){
   e.target._debounce = setTimeout(function(){ loadLog(fid, q||null); }, 200);
 });
 
-// [v1.11.5] Export picker dialog
+// [v1.11.6] Export picker dialog
 function showExportPicker(friendId, friendName){
   var existing = document.querySelector('.export-picker-overlay');
   if(existing) existing.remove();
@@ -6571,7 +6575,7 @@ function showAlertToast(friendName, detail){
 function checkActivityAlerts(friendId, type, detail){
   var cfg = _activityAlerts[friendId];
   if(!cfg) return;
-  // [v1.11.5] Check "all" toggle or specific type toggle
+  // [v1.11.6] Check "all" toggle or specific type toggle
   // Map old 'world' key to 'join' for backwards compat
   var typeKey = type;
   if(type==='join' && !cfg.join && cfg.world) typeKey = 'world';
@@ -6587,12 +6591,12 @@ function checkActivityAlerts(friendId, type, detail){
 function openAlertConfig(){
   var existing = document.querySelector('.alert-cfg-overlay');
   if(existing) existing.remove();
-  // [v1.11.5] Request notification permission on first open
+  // [v1.11.6] Request notification permission on first open
   requestNotifPermission();
   var overlay = document.createElement('div');
   overlay.className = 'alert-cfg-overlay';
   var friends = _friends.slice().sort(function(a,b){ return a.displayName.localeCompare(b.displayName); });
-  // [v1.11.5] Grouped alert categories
+  // [v1.11.6] Grouped alert categories
   var alertGroups = [
     {name:'Activity', keys:['online','offline']},
     {name:'Profile', keys:['avatar','status','statusmsg','bio','namechange','profilepic','usericon']},
@@ -6605,7 +6609,7 @@ function openAlertConfig(){
   html += '<div style="font-size:.55rem;color:var(--dim);margin-bottom:6px">Get notified for any change a friend makes. Toggle per friend, per event type.</div>';
   var notifStatus = _notifPermission==='granted' ? '<span style="color:var(--green)">✓ Browser notifications on</span>' : (_notifPermission==='denied' ? '<span style="color:var(--red)">✗ Browser notifications blocked</span>' : '<span style="color:var(--amber)">⚠ Browser notifications not enabled</span>');
   html += '<div style="font-size:.48rem;margin-bottom:8px">'+notifStatus+'</div>';
-  // [v1.11.5] Background push toggle
+  // [v1.11.6] Background push toggle
   var pushSupported = ('serviceWorker' in navigator) && ('PushManager' in window);
   var pushStatusText = !pushSupported ? '<span style="color:var(--dim)">Push not supported</span>' : (_pushEnabled ? '<span style="color:var(--green)">✓ Background push on</span>' : '<span style="color:var(--dim)">Background push off</span>');
   html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:6px 8px;border-radius:6px;background:var(--glass);border:1px solid var(--border)">';
@@ -6644,7 +6648,7 @@ function openAlertConfig(){
   overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
   document.body.appendChild(overlay);
 
-  // [v1.11.5] Push toggle logic
+  // [v1.11.6] Push toggle logic
   var pushTog = document.getElementById('pushToggle');
   if(pushTog && pushTog.getAttribute('data-disabled')!=='1'){
     pushTog.addEventListener('click', function(){
