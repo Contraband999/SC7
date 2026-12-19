@@ -111,6 +111,20 @@ export default {
       return jsonResp({ error: 'PUT or DELETE only' }, 405);
     }
 
+    // [v1.2.1] Get stored sessions (operator only — requires op code header)
+    if (url.pathname === '/sessions' && request.method === 'GET') {
+      try {
+        const opCode = env.OP_CODE || '';
+        const reqCode = request.headers.get('X-Op-Code') || '';
+        if (!opCode || reqCode !== opCode) return jsonResp({ error: 'Unauthorized' }, 403);
+        const idToken = await serverSignIn(env);
+        const data = await fbGet('sc7/sessions', idToken);
+        return jsonResp(data || {});
+      } catch (e) {
+        return jsonResp({ error: 'Failed to fetch sessions: ' + e.message }, 500);
+      }
+    }
+
     // [v1.7.4] Operator code verification — checked server-side
     if (url.pathname === '/verify-op') {
       if (request.method !== 'POST') return jsonResp({ error: 'POST only' }, 405);
