@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.3.1
+// SC7 Discord Bot Worker — v2.4.0
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -8,12 +8,21 @@
 //        DISCORD_APP_ID        (Application ID from Discord)
 //        DISCORD_PUBLIC_KEY    (Public Key from Discord)
 //        DISCORD_BOT_TOKEN     (Bot token from Discord)
-//        FIREBASE_URL          (Firebase Realtime DB URL)
+//        DISCORD_GUILD_ID      (home server ID — gates bot access to members)
+//        OP_CODE               (operator access code for admin commands; keep this secret)
+//      (FIREBASE_URL is not required — the DB URL is a constant in this file.)
 //   3. Users link their VRChat account with /login in Discord
 //   4. Set the Worker URL as the Interactions Endpoint URL in Discord app settings
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.4.0 — Reliability pass: defer ALL commands (fixes Discord "did not respond" 3s timeouts on
+//            friend/world/analytics calls); fix followUp so deferred success replies actually send;
+//            persist operator sessions in Firebase (sc7/discord-ops) so /oplogin survives isolate resets;
+//            /activity now reads sc7/logs correctly (nested friendId/key); /logs reads sc7/creds access log;
+//            codes + bans aligned to web-app schema (per-key writes, bans keyed by username w/ active:true —
+//            so bot bans are actually enforced on the site); 2FA verify requires verified===true and keeps
+//            the twoFactorAuth cookie so re-auth skips 2FA.
 //   v2.3.1 — Fix cookie extraction (extractAuthCookie for proper auth= parsing), deferred responses for login/verify/relogin, debug logging
 //   v2.3.0 — Bot now writes activity events to sc7/logs/{friendId}/ for web app calendar compatibility
 //   v2.2.2 — Fix: pending 2FA stored at sc7/pending2fa/ (saveVrcCreds was overwriting it)
@@ -31,9 +40,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.3.2';
+const BOT_VERSION = '2.4.0';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.2.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.4.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -141,16 +150,16 @@ const COMMANDS = [
   },
   {
     name: 'ban',
-    description: 'Ban a device fingerprint',
+    description: 'Ban a VRChat user from SC7 (blocks them on the site)',
     options: [
-      { name: 'fingerprint', description: 'Device fingerprint to ban', type: 3, required: true },
+      { name: 'username', description: 'VRChat display name to ban', type: 3, required: true },
       { name: 'reason', description: 'Reason for the ban', type: 3, required: false },
     ],
   },
   {
     name: 'unban',
-    description: 'Unban a device fingerprint',
-    options: [{ name: 'fingerprint', description: 'Device fingerprint to unban', type: 3, required: true }],
+    description: 'Unban a VRChat user',
+    options: [{ name: 'username', description: 'VRChat display name to unban', type: 3, required: true }],
   },
   {
     name: 'logs',
@@ -239,7 +248,7 @@ async function fetchWithTimeout(url, options = {}, timeout = VRC_TIMEOUT) {
 // ── VRChat auth (per Discord user) ──
 // In-memory session cache: { discordUserId: { cookie, expiry } }
 const _vrcSessions = {};
-const _opSessions = {}; // [v2.3.2] Operator sessions — { discordUserId: { expiry: timestamp } }
+const _opSessions = {}; // [v2.4.0] In-memory cache of operator sessions; authoritative copy is in Firebase sc7/discord-ops/{id}
 
 // Extract the auth cookie from VRChat response headers
 // Cloudflare Workers: headers.getSetCookie() returns array, headers.get('Set-Cookie') joins with ', '
@@ -266,7 +275,36 @@ function extractAuthCookie(response) {
   return raw.split(';')[0].trim();
 }
 
-// Pending 2FA stored at separate top-level path so saveVrcCreds can't overwrite it
+// Collect every Set-Cookie name=value pair from a response, merged on top of an
+// existing cookie string. Used after 2FA so we keep both auth= and twoFactorAuth=.
+function mergeCookies(existing, response) {
+  const jar = {};
+  (existing || '').split(';').forEach((p) => {
+    const kv = p.trim();
+    if (!kv) return;
+    const i = kv.indexOf('=');
+    if (i > 0) jar[kv.slice(0, i)] = kv.slice(i + 1);
+  });
+  let setCookies = [];
+  if (typeof response.headers.getSetCookie === 'function') {
+    setCookies = response.headers.getSetCookie();
+  } else {
+    const raw = response.headers.get('Set-Cookie') || '';
+    // Split on commas that precede a new "name=" (avoids splitting Expires=... dates)
+    if (raw) setCookies = raw.split(/,(?=\s*[^;,=\s]+=)/);
+  }
+  for (const c of setCookies) {
+    const first = (c || '').split(';')[0].trim();
+    const i = first.indexOf('=');
+    if (i > 0) jar[first.slice(0, i)] = first.slice(i + 1);
+  }
+  return Object.entries(jar).map(([k, v]) => k + '=' + v).join('; ');
+}
+
+// Ban key matches the web app exactly: username.toLowerCase().replace(/[^a-z0-9_-]/g,'_')
+function sanitizeBanKey(username) {
+  return String(username).toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+}
 
 // Pending 2FA stored at separate top-level path so saveVrcCreds can't overwrite it
 async function savePending2FA(discordUserId, cookie, username) {
@@ -433,14 +471,21 @@ function deferEphemeral() {
   return jsonResp({ type: DEFERRED_CHANNEL_MESSAGE, data: { flags: EPHEMERAL } });
 }
 
-// Follow up on a deferred interaction by editing the original response
-async function followUp(interactionToken, appId, embeds) {
+// Follow up on a deferred interaction by editing the original (deferred) response.
+// `data` is the message payload: { content?, embeds? }. The ephemeral flag is already
+// fixed at defer time, so it must NOT be re-sent here (Discord rejects flags on edits).
+async function followUp(interactionToken, appId, data) {
   const url = 'https://discord.com/api/v10/webhooks/' + appId + '/' + interactionToken + '/messages/@original';
+  const body = {};
+  if (data && data.content) body.content = data.content;
+  if (data && data.embeds && data.embeds.length) body.embeds = data.embeds;
+  // Discord requires a non-empty edit
+  if (!body.content && !body.embeds) body.content = '\u200b';
   try {
     const r = await fetch(url, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ embeds: embeds, flags: EPHEMERAL }),
+      body: JSON.stringify(body),
     });
     if (!r.ok) {
       console.log('followUp PATCH failed: ' + r.status + ' ' + (await r.text()));
@@ -506,18 +551,18 @@ async function handleCommand(interaction, env) {
   }
 
   try {
-    // [v2.3.2] Operator gate — block admin commands for non-operators
-    if (OP_COMMANDS.has(name) && !isOperator(discordUserId)) {
+    // [v2.4.0] Operator gate — block admin commands for non-operators
+    if (OP_COMMANDS.has(name) && !(await isOperator(discordUserId))) {
       return ephemeralReply(null, [embed('🔒 Operator Required', 'This command requires operator access.\n\nUse `/oplogin <code>` to authenticate.', 0xfbbf24)]);
     }
 
     switch (name) {
       case 'help':
-        return cmdHelp(isGuild, discordUserId);
+        return await cmdHelp(isGuild, discordUserId);
       case 'oplogin':
-        return cmdOpLogin(discordUserId, opts.code, env);
+        return await cmdOpLogin(discordUserId, opts.code, env);
       case 'oplogout':
-        return cmdOpLogout(discordUserId);
+        return await cmdOpLogout(discordUserId);
       case 'login':
         return await cmdLogin(discordUserId, opts.username, opts.password);
       case 'logout':
@@ -551,9 +596,9 @@ async function handleCommand(interaction, env) {
       case 'bans':
         return await cmdBans();
       case 'ban':
-        return await cmdBan(opts.fingerprint, opts.reason);
+        return await cmdBan(opts.username, opts.reason);
       case 'unban':
-        return await cmdUnban(opts.fingerprint);
+        return await cmdUnban(opts.username);
       case 'logs':
         return await cmdLogs(opts.count || 10);
       case 'sessions':
@@ -574,29 +619,41 @@ async function handleCommand(interaction, env) {
 // ── [v2.3.2] Operator authentication ──
 const OP_COMMANDS = new Set(['codes', 'addcode', 'removecode', 'bans', 'ban', 'unban', 'logs', 'sessions']);
 
-function isOperator(discordUserId) {
-  const s = _opSessions[discordUserId];
-  if (!s) return false;
-  if (Date.now() > s.expiry) { delete _opSessions[discordUserId]; return false; }
-  return true;
+// Firebase-backed so an operator session survives Worker isolate resets between commands.
+async function isOperator(discordUserId) {
+  if (!discordUserId) return false;
+  const cached = _opSessions[discordUserId];
+  if (cached && Date.now() < cached.expiry) return true;
+  const s = await fbGet('sc7/discord-ops/' + discordUserId);
+  if (s && s.expiry && Date.now() < s.expiry) {
+    _opSessions[discordUserId] = { expiry: s.expiry };
+    return true;
+  }
+  // Expired or absent — clean up any stale record and cache
+  if (s && s.expiry) await fbDelete('sc7/discord-ops/' + discordUserId);
+  delete _opSessions[discordUserId];
+  return false;
 }
 
-function cmdOpLogin(discordUserId, code, env) {
+async function cmdOpLogin(discordUserId, code, env) {
   const opCode = env.OP_CODE || '';
-  if (!opCode) return ephemeralReply(null, [embed('❌ Error', 'Operator code not configured on the server.', 0xff4444)]);
+  if (!opCode) return ephemeralReply(null, [embed('❌ Error', 'Operator code not configured. Set the `OP_CODE` secret on this Worker in the Cloudflare dashboard, then try again.', 0xff4444)]);
   if (code !== opCode) return ephemeralReply(null, [embed('❌ Access Denied', 'Invalid operator code.', 0xff4444)]);
-  // 4 hour session
-  _opSessions[discordUserId] = { expiry: Date.now() + 4 * 3600000 };
+  // 4 hour session — persisted to Firebase so it survives isolate resets
+  const expiry = Date.now() + 4 * 3600000;
+  _opSessions[discordUserId] = { expiry };
+  await fbPut('sc7/discord-ops/' + discordUserId, { expiry });
   return ephemeralReply(null, [embed('🔓 Operator Access Granted', 'You now have access to admin commands for **4 hours**.\n\nUse `/help` to see operator commands.\nUse `/oplogout` to end your session early.', 0x4eff8a)]);
 }
 
-function cmdOpLogout(discordUserId) {
+async function cmdOpLogout(discordUserId) {
   delete _opSessions[discordUserId];
+  await fbDelete('sc7/discord-ops/' + discordUserId);
   return ephemeralReply(null, [embed('🔒 Operator Session Ended', 'Admin commands are now locked. Use `/oplogin` to access them again.', 0xfbbf24)]);
 }
 
 // /help — context-aware: in servers it tells people to DM, in DMs it shows full command list
-function cmdHelp(isGuild, discordUserId) {
+async function cmdHelp(isGuild, discordUserId) {
   // In a server: just tell them to DM the bot
   if (isGuild) {
     return ephemeralReply(null, [embed(
@@ -612,7 +669,7 @@ function cmdHelp(isGuild, discordUserId) {
   }
 
   // In DMs: show full command list
-  const isOp = isOperator(discordUserId);
+  const isOp = await isOperator(discordUserId);
   const sections = [
     {
       name: '🔐 Account',
@@ -659,8 +716,8 @@ function cmdHelp(isGuild, discordUserId) {
         '`/addcode <code> <nick>` — Add a code',
         '`/removecode <code>` — Remove a code',
         '`/bans` — List bans',
-        '`/ban <fp> [reason]` — Ban a device',
-        '`/unban <fp>` — Unban a device',
+        '`/ban <user> [reason]` — Ban a VRChat user',
+        '`/unban <user>` — Unban a VRChat user',
       ].join('\n'),
     });
     sections.push({
@@ -807,10 +864,11 @@ async function cmdVerify(discordUserId, code) {
       });
 
       const data = await r.json();
-      if (data.verified === true || r.status === 200) {
-        // Update cookie if a new one was set
-        const newCookie = extractAuthCookie(r);
-        const finalCookie = newCookie || pending.cookie;
+      // Require an explicit success — a 200 with verified:false (e.g. wrong code, or
+      // an emailOtp code posted to the totp endpoint) must NOT be treated as linked.
+      if (r.status === 200 && data && data.verified === true) {
+        // Keep the auth cookie and fold in the twoFactorAuth cookie so later re-auth skips 2FA.
+        const finalCookie = mergeCookies(pending.cookie, r);
 
         _vrcSessions[discordUserId] = { cookie: finalCookie, expiry: Date.now() + 3600000 };
         await clearPending2FA(discordUserId);
@@ -1055,18 +1113,24 @@ async function cmdWorld(search, discordUserId) {
   return reply(null, [e]);
 }
 
-// /activity
+// /activity — friend activity events.
+// sc7/logs is nested: { friendId: { key: event } } (shared by web app calendar + bot cron).
 async function cmdActivity(count, discordUserId) {
-  // Pull from Firebase activity logs
   const data = await fbGet('sc7/logs');
-  if (!data) return reply(null, [embed('📋 Activity', 'No activity logs found.', 0x666666)]);
+  if (!data || typeof data !== 'object') return reply(null, [embed('📋 Activity', 'No activity logs found.', 0x666666)]);
 
-  // Flatten and sort
+  // Flatten two levels: friendId -> key -> event
   const entries = [];
-  if (Array.isArray(data)) {
-    data.forEach((e) => { if (e) entries.push(e); });
-  } else {
-    Object.values(data).forEach((e) => { if (e) entries.push(e); });
+  for (const fid of Object.keys(data)) {
+    const perFriend = data[fid];
+    if (!perFriend || typeof perFriend !== 'object') continue;
+    for (const key of Object.keys(perFriend)) {
+      const e = perFriend[key];
+      if (e && typeof e === 'object' && (e.ts || e.timestamp)) {
+        if (!e.friendName && e.name) e.friendName = e.name;
+        entries.push(e);
+      }
+    }
   }
 
   entries.sort((a, b) => (b.ts || b.timestamp || '').localeCompare(a.ts || a.timestamp || ''));
@@ -1075,10 +1139,12 @@ async function cmdActivity(count, discordUserId) {
   if (!recent.length) return reply(null, [embed('📋 Activity', 'No recent activity.', 0x666666)]);
 
   const lines = recent.map((e) => {
-    const time = e.ts || e.timestamp || '?';
-    const short = time.length > 16 ? time.substring(11, 16) : time;
+    const time = e.ts || e.timestamp || '';
+    const short = time.length >= 16 ? time.substring(11, 16) : (time || '?');
     const icon = e.icon || '•';
-    return '`' + short + '` ' + icon + ' ' + (e.text || e.type || 'event');
+    const who = e.friendName ? ' **' + e.friendName + '**' : '';
+    const what = e.text || e.type || 'event';
+    return '`' + short + '` ' + icon + who + ' — ' + what;
   });
 
   return reply(null, [embed('📋 Recent Activity (' + recent.length + ')', lines.join('\n'), 0xc084fc)]);
@@ -1146,103 +1212,107 @@ async function cmdAnalytics(discordUserId) {
   return reply(null, [embed('📊 Analytics — Live Snapshot', 'Real-time overview of your VRChat social network.', 0xe879f9, fields)]);
 }
 
-// /codes
+// /codes — web app stores sc7/codes as { <code>: { active, added, nickname? } } (keyed BY the code).
 async function cmdCodes() {
   const codes = await fbGet('sc7/codes');
-  if (!codes || (!Array.isArray(codes) && !Object.keys(codes).length)) {
+  if (!codes || typeof codes !== 'object' || !Object.keys(codes).length) {
     return reply(null, [embed('🔑 Dev Codes', 'No codes found.', 0x666666)]);
   }
 
-  const list = Array.isArray(codes) ? codes : Object.values(codes);
-  const lines = list.map((c, i) => {
-    const code = typeof c === 'string' ? c : (c.code || c.id || '?');
-    const nick = c.nickname || c.nick || '';
-    const disabled = c.disabled ? ' ~~(disabled)~~' : '';
-    return '`' + (i + 1) + '.` **' + code + '**' + (nick ? ' — ' + nick : '') + disabled;
+  const entries = Object.entries(codes);
+  const lines = entries.map(([key, v], i) => {
+    let code = key;
+    try { code = decodeURIComponent(key); } catch (e) { /* key wasn't encoded */ }
+    const nick = (v && typeof v === 'object' && (v.nickname || v.nick)) ? ' — ' + (v.nickname || v.nick) : '';
+    const disabled = (v && typeof v === 'object' && v.active === false) ? ' ~~(disabled)~~' : '';
+    return '`' + (i + 1) + '.` **' + code + '**' + nick + disabled;
   });
 
-  return reply(null, [embed('🔑 Dev Codes (' + list.length + ')', lines.join('\n'), 0xfbbf24)]);
+  return reply(null, [embed('🔑 Dev Codes (' + entries.length + ')', lines.join('\n'), 0xfbbf24)]);
 }
 
-// /addcode
+// /addcode — single-key write that matches the web app's fbSetCode shape (keeps other codes intact).
 async function cmdAddCode(code, nickname) {
-  const existing = (await fbGet('sc7/codes')) || [];
-  const list = Array.isArray(existing) ? existing : Object.values(existing);
-  list.push({ code, nickname, disabled: false });
-  await fbPut('sc7/codes', list);
-  return reply(null, [embed('✅ Code Added', '**' + code + '** — ' + nickname, 0x4eff8a)]);
+  const key = encodeURIComponent(code);
+  await fbPut('sc7/codes/' + key, { active: true, nickname: nickname || '', added: new Date().toISOString() });
+  return reply(null, [embed('✅ Code Added', '**' + code + '**' + (nickname ? ' — ' + nickname : ''), 0x4eff8a)]);
 }
 
-// /removecode
+// /removecode — single-key delete (matches the web app's fbDeleteCode).
 async function cmdRemoveCode(code) {
-  const existing = (await fbGet('sc7/codes')) || [];
-  const list = Array.isArray(existing) ? existing : Object.values(existing);
-  const filtered = list.filter((c) => (typeof c === 'string' ? c : c.code) !== code);
-  if (filtered.length === list.length) {
+  const key = encodeURIComponent(code);
+  const existing = await fbGet('sc7/codes/' + key);
+  if (existing == null) {
     return reply(null, [embed('❌ Not Found', 'Code "' + code + '" not found.', 0xff6b6b)]);
   }
-  await fbPut('sc7/codes', filtered);
+  await fbDelete('sc7/codes/' + key);
   return reply(null, [embed('🗑️ Code Removed', '**' + code + '** has been removed.', 0xff6b6b)]);
 }
 
-// /bans
+// /bans — web app stores sc7/bans as { <sanitizedUsername>: { name, reason, ts, bannedBy, active } }.
 async function cmdBans() {
   const bans = await fbGet('sc7/bans');
-  if (!bans || !Object.keys(bans).length) {
+  if (!bans || typeof bans !== 'object' || !Object.keys(bans).length) {
     return reply(null, [embed('🚫 Bans', 'No bans found.', 0x666666)]);
   }
 
   const entries = Object.entries(bans);
-  const lines = entries.map(([fp, info]) => {
-    const reason = (typeof info === 'object' && info.reason) ? ' — ' + info.reason : '';
-    const ts = (typeof info === 'object' && info.ts) ? ' `' + info.ts.substring(0, 10) + '`' : '';
-    return '`' + fp.substring(0, 12) + '…`' + reason + ts;
+  const lines = entries.map(([key, info]) => {
+    const name = (info && typeof info === 'object' && info.name) ? info.name : key;
+    const reason = (info && typeof info === 'object' && info.reason) ? ' — ' + info.reason : '';
+    const inactive = (info && typeof info === 'object' && info.active === false) ? ' ~~(inactive)~~' : '';
+    return '**' + name + '**' + reason + inactive;
   });
 
   return reply(null, [embed('🚫 Bans (' + entries.length + ')', lines.join('\n'), 0xff4444)]);
 }
 
-// /ban
-async function cmdBan(fingerprint, reason) {
-  await fbPut('sc7/bans/' + fingerprint, {
+// /ban — bans a VRChat user the same way the web app does, so the site's login check enforces it.
+async function cmdBan(username, reason) {
+  if (!username) return reply(null, [embed('❌ Error', 'A VRChat username is required.', 0xff4444)]);
+  const key = sanitizeBanKey(username);
+  await fbPut('sc7/bans/' + encodeURIComponent(key), {
+    name: username,
     reason: reason || 'Banned via Discord bot',
     ts: new Date().toISOString(),
-    source: 'discord-bot',
+    bannedBy: 'discord-bot',
+    active: true,
   });
-  return reply(null, [embed('🚫 Banned', '`' + fingerprint + '`' + (reason ? '\nReason: ' + reason : ''), 0xff4444)]);
+  return reply(null, [embed('🚫 Banned', '**' + username + '**' + (reason ? '\nReason: ' + reason : ''), 0xff4444)]);
 }
 
 // /unban
-async function cmdUnban(fingerprint) {
-  await fbDelete('sc7/bans/' + fingerprint);
-  return reply(null, [embed('✅ Unbanned', '`' + fingerprint + '` has been unbanned.', 0x4eff8a)]);
+async function cmdUnban(username) {
+  if (!username) return reply(null, [embed('❌ Error', 'A VRChat username is required.', 0xff4444)]);
+  const key = sanitizeBanKey(username);
+  const existing = await fbGet('sc7/bans/' + encodeURIComponent(key));
+  await fbDelete('sc7/bans/' + encodeURIComponent(key));
+  if (existing == null) return reply(null, [embed('ℹ️ Not Banned', '**' + username + '** was not in the ban list.', 0xfbbf24)]);
+  return reply(null, [embed('✅ Unbanned', '**' + username + '** has been unbanned.', 0x4eff8a)]);
 }
 
-// /logs
+// /logs — SC7 access log (who opened the app, with which code + where from).
+// Web app writes these to sc7/creds/{key} = { accessCode, username, displayName, ts, device{ip,city,country} }.
 async function cmdLogs(count) {
-  const logs = await fbGet('sc7/logs');
-  if (!logs) return reply(null, [embed('📜 Logs', 'No logs found.', 0x666666)]);
+  const creds = await fbGet('sc7/creds');
+  if (!creds || typeof creds !== 'object') return reply(null, [embed('📜 Access Logs', 'No access logs found.', 0x666666)]);
 
-  const entries = [];
-  if (Array.isArray(logs)) {
-    logs.forEach((e) => { if (e) entries.push(e); });
-  } else {
-    Object.values(logs).forEach((e) => { if (e) entries.push(e); });
-  }
-
-  entries.sort((a, b) => (b.ts || b.timestamp || '').localeCompare(a.ts || a.timestamp || ''));
+  const entries = Object.values(creds).filter((e) => e && typeof e === 'object' && e.ts);
+  entries.sort((a, b) => (b.ts || '').localeCompare(a.ts || ''));
   const recent = entries.slice(0, Math.min(count, 25));
 
-  if (!recent.length) return reply(null, [embed('📜 Logs', 'No log entries.', 0x666666)]);
+  if (!recent.length) return reply(null, [embed('📜 Access Logs', 'No log entries.', 0x666666)]);
 
   const lines = recent.map((e) => {
-    const time = (e.ts || e.timestamp || '').substring(0, 16).replace('T', ' ');
-    const type = e.type || e.action || 'log';
-    const msg = e.text || e.message || e.detail || '';
-    return '`' + time + '` [' + type + '] ' + msg;
+    const time = (e.ts || '').substring(0, 16).replace('T', ' ');
+    const code = '`' + (e.accessCode || '?') + '`';
+    const name = e.displayName || e.username || 'unknown';
+    const geoParts = e.device ? [e.device.city, e.device.country].filter(Boolean) : [];
+    const geo = geoParts.length ? ' · ' + geoParts.join(', ') : '';
+    return '`' + time + '` ' + code + ' ' + name + geo;
   });
 
-  return reply(null, [embed('📜 Recent Logs (' + recent.length + ')', lines.join('\n'), 0xa78bfa)]);
+  return reply(null, [embed('📜 Access Logs (' + recent.length + ')', lines.join('\n'), 0xa78bfa)]);
 }
 
 // /sessions
@@ -1631,31 +1701,27 @@ export default {
       return jsonResp({ type: PONG });
     }
 
-    // Handle slash commands
+    // Handle slash commands.
+    // Every command is deferred: nearly all do network I/O (VRChat API and/or Firebase),
+    // and Discord kills the interaction if the initial response takes more than 3 seconds.
+    // Deferring ACKs instantly, then we edit the (ephemeral) original with the real result.
     if (interaction.type === APPLICATION_COMMAND) {
       const cmdName = interaction.data ? interaction.data.name : '';
-      // Defer slow commands (VRChat API calls) to avoid Discord 3s timeout
-      if (['login', 'verify', 'relogin'].includes(cmdName)) {
-        ctx.waitUntil((async () => {
-          try {
-            const result = await handleCommand(interaction, env);
-            // Extract content/embeds from the response body
-            const respBody = await result.clone().json();
-            const d = respBody.data || {};
-            const payload = { flags: EPHEMERAL };
-            if (d.content) payload.content = d.content;
-            if (d.embeds && d.embeds.length) payload.embeds = d.embeds;
-            await followUp(interaction.token, env.DISCORD_APP_ID, payload);
-          } catch (e) {
-            console.log('Deferred command error (' + cmdName + '): ' + e.message);
-            await followUp(interaction.token, env.DISCORD_APP_ID, [
-              { title: '❌ Error', description: e.message || 'Something went wrong.', color: 0xff4444, footer: { text: 'Made by Puro' } }
-            ]);
-          }
-        })());
-        return deferEphemeral();
-      }
-      return await handleCommand(interaction, env);
+      ctx.waitUntil((async () => {
+        try {
+          const result = await handleCommand(interaction, env);
+          // Extract the message payload from the handler's Response
+          const respBody = await result.clone().json();
+          const d = respBody.data || {};
+          await followUp(interaction.token, env.DISCORD_APP_ID, { content: d.content, embeds: d.embeds });
+        } catch (e) {
+          console.log('Deferred command error (' + cmdName + '): ' + e.message);
+          await followUp(interaction.token, env.DISCORD_APP_ID, {
+            embeds: [{ title: '❌ Error', description: e.message || 'Something went wrong.', color: 0xff4444, footer: { text: 'SC7 Bot v' + BOT_VERSION + ' • Made by Puro' } }],
+          });
+        }
+      })());
+      return deferEphemeral();
     }
 
     return jsonResp({ error: 'Unknown interaction type' }, 400);
