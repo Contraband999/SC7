@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.4.1
+// SC7 Discord Bot Worker — v2.4.2
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -16,6 +16,12 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.4.2 — Ease-of-use pass: tap-don't-type. New /menu dashboard with buttons (Online, Friends,
+//            Activity, Account, Refresh, How-to) + a friend picker dropdown (from snapshot) so users
+//            can view a friend without typing. Buttons handled as MESSAGE_COMPONENT interactions mapped
+//            to the same command handlers. /online and /friends now carry "Copy list" / "Refresh" /
+//            "Full view" buttons. The "Not Linked" error shows a "How to link" button. /help now points
+//            to /menu and /howto first.
 //   v2.4.1 — Added /refresh: deletes the bot's own past messages in the DM (best-effort, respects
 //            Discord rate limits) and shows the current version. Can't remove user messages or
 //            ephemeral replies — Discord API limitation.
@@ -47,9 +53,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.4.1';
+const BOT_VERSION = '2.4.2';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.4.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.4.2 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -62,7 +68,16 @@ function b64Encode(str) {
 // Discord interaction types
 const PING = 1;
 const APPLICATION_COMMAND = 2;
+const MESSAGE_COMPONENT = 3; // button clicks & select menus
 const APPLICATION_COMMAND_AUTOCOMPLETE = 4;
+
+// Message component types
+const COMPONENT_ACTION_ROW = 1;
+const COMPONENT_BUTTON = 2;
+const COMPONENT_STRING_SELECT = 3;
+const BUTTON_PRIMARY = 1;
+const BUTTON_SECONDARY = 2;
+const BUTTON_SUCCESS = 3;
 
 // Discord response types
 const PONG = 1;
@@ -82,6 +97,10 @@ const COMMANDS = [
   {
     name: 'howto',
     description: 'Detailed guide — learn what every command does and how to use them',
+  },
+  {
+    name: 'menu',
+    description: 'Open a tap-to-use menu — buttons for everything, no typing needed',
   },
   {
     name: 'login',
@@ -470,16 +489,25 @@ function embed(title, desc, color = 0x9333ea, fields = []) {
   return e;
 }
 
-function reply(content, embeds = [], flags = 0) {
+// ── Message component (button / select) builders ──
+function button(label, customId, style = BUTTON_SECONDARY) {
+  return { type: COMPONENT_BUTTON, style, label, custom_id: customId };
+}
+function actionRow(...components) {
+  return { type: COMPONENT_ACTION_ROW, components };
+}
+
+function reply(content, embeds = [], flags = 0, components = []) {
   const data = {};
   if (content) data.content = content;
   if (embeds.length) data.embeds = embeds;
   if (flags) data.flags = flags;
+  if (components && components.length) data.components = components;
   return jsonResp({ type: CHANNEL_MESSAGE, data });
 }
 
-function ephemeralReply(content, embeds = []) {
-  return reply(content, embeds, EPHEMERAL);
+function ephemeralReply(content, embeds = [], components = []) {
+  return reply(content, embeds, EPHEMERAL, components);
 }
 
 function deferReply() {
@@ -498,8 +526,10 @@ async function followUp(interactionToken, appId, data) {
   const body = {};
   if (data && data.content) body.content = data.content;
   if (data && data.embeds && data.embeds.length) body.embeds = data.embeds;
+  // Always send components (even empty) so a prior message's buttons are cleared on edit
+  body.components = (data && data.components) ? data.components : [];
   // Discord requires a non-empty edit
-  if (!body.content && !body.embeds) body.content = '\u200b';
+  if (!body.content && !body.embeds && !body.components.length) body.content = '\u200b';
   try {
     const r = await fetch(url, {
       method: 'PATCH',
@@ -617,6 +647,8 @@ async function handleCommand(interaction, env) {
         return await cmdHelp(isGuild, discordUserId);
       case 'howto':
         return cmdHowto();
+      case 'menu':
+        return await cmdMenu(discordUserId);
       case 'oplogin':
         return await cmdOpLogin(discordUserId, opts.code, env);
       case 'oplogout':
@@ -671,7 +703,7 @@ async function handleCommand(interaction, env) {
   } catch (e) {
     const isAuth = e.message && e.message.includes('/login');
     return isAuth
-      ? ephemeralReply(null, [embed('🔐 Not Linked', e.message, 0xfbbf24)])
+      ? ephemeralReply(null, [embed('🔐 Not Linked', e.message, 0xfbbf24)], [actionRow(button('❓ How to link', 'run:howto'))])
       : reply(null, [embed('❌ Error', e.message || 'Something went wrong. Try again.', 0xff4444)]);
   }
 }
@@ -722,7 +754,7 @@ async function cmdHelp(isGuild, discordUserId) {
       '**How to use:**\n' +
       '1. Right-click (or long-press) my name\n' +
       '2. Tap **Message**\n' +
-      '3. Use `/help` in our DM to see all commands\n\n' +
+      '3. In our DM, run `/menu` for tap-to-use buttons (or `/howto` for a full guide)\n\n' +
       'Each person gets their own private session — your VRChat data stays between you and the bot.',
       0x9333ea
     )]);
@@ -760,6 +792,8 @@ async function cmdHelp(isGuild, discordUserId) {
     {
       name: '🛠️ General',
       value: [
+        '`/menu` — 🎛️ Tap-to-use buttons (easiest way to use me!)',
+        '`/howto` — Full beginner guide',
         '`/status` — Bot & system info',
         '`/refresh` — Clear my messages here & reload version',
         '`/help` — This message',
@@ -853,6 +887,75 @@ function cmdHowto() {
     },
   ];
   return reply(null, [embed('📖 SC7 Bot — How To Use', 'A full walkthrough of everything I can do. Start at step 1 if you haven\'t linked yet.', 0x9333ea, fields)]);
+}
+
+// /menu — a tap-to-use dashboard of buttons + a friend picker (no typing needed).
+async function cmdMenu(discordUserId) {
+  const rows = [
+    actionRow(
+      button('🟢 Online', 'run:online', BUTTON_SUCCESS),
+      button('👥 Friends', 'run:friends', BUTTON_PRIMARY),
+      button('📋 Activity', 'run:activity', BUTTON_SECONDARY),
+    ),
+    actionRow(
+      button('👤 Account', 'run:whoami', BUTTON_SECONDARY),
+      button('🔄 Refresh', 'run:refresh', BUTTON_SECONDARY),
+      button('❓ How to use', 'run:howto', BUTTON_SECONDARY),
+    ),
+  ];
+
+  // Friend picker populated from the cached snapshot (online first), up to 25.
+  let hasPicker = false;
+  try {
+    const snap = await fbGet('sc7/snapshots/' + discordUserId);
+    if (snap && typeof snap === 'object') {
+      const friends = Object.values(snap).filter((f) => f && f.name);
+      friends.sort((a, b) => {
+        const ao = a.status && a.status !== 'offline' ? 0 : 1;
+        const bo = b.status && b.status !== 'offline' ? 0 : 1;
+        return ao !== bo ? ao - bo : String(a.name).localeCompare(String(b.name));
+      });
+      const options = [];
+      const seen = new Set();
+      for (const f of friends) {
+        const n = String(f.name);
+        if (seen.has(n.toLowerCase())) continue;
+        seen.add(n.toLowerCase());
+        const on = f.status && f.status !== 'offline';
+        options.push({
+          label: n.slice(0, 100),
+          value: n.slice(0, 100),
+          description: (on ? '🟢 Online' : '⚫ Offline') + (on && f.status ? ' • ' + f.status : ''),
+        });
+        if (options.length >= 25) break;
+      }
+      if (options.length) {
+        rows.push(actionRow({ type: COMPONENT_STRING_SELECT, custom_id: 'pick:friend', placeholder: '🔎 View a friend…', options }));
+        hasPicker = true;
+      }
+    }
+  } catch (e) { /* snapshot optional */ }
+
+  const body = 'Tap a button — no typing needed.' +
+    (hasPicker ? '\nOr pick a friend from the menu below for full details.' : '\n\n*Link your account with `/login` and the friend picker will appear here.*');
+  return ephemeralReply(null, [embed('🎛️ SC7 Menu', body, 0x9333ea)], rows);
+}
+
+// Map a clicked button / selected menu option to a command dispatch {name, options}.
+function mapComponent(interaction) {
+  const data = interaction.data || {};
+  const cid = data.custom_id || '';
+  if (cid === 'pick:friend') {
+    const name = (data.values && data.values[0]) || '';
+    return { name: 'friend', options: name ? [{ name: 'name', type: 3, value: name }] : [] };
+  }
+  if (cid.indexOf('run:') === 0) {
+    const parts = cid.split(':'); // ['run', <cmd>, optional 'copy']
+    const options = [];
+    if (parts[2] === 'copy') options.push({ name: 'copy', type: 5, value: true });
+    return { name: parts[1], options };
+  }
+  return null;
 }
 
 // /login — EPHEMERAL so credentials aren't visible in the channel
@@ -1108,7 +1211,8 @@ async function cmdOnline(discordUserId, copy) {
   // Plain copy-paste list of names only
   if (copy) {
     const names = online.map((f) => f.displayName).filter(Boolean).sort((a, b) => a.localeCompare(b));
-    return reply(null, nameListEmbeds('🟢 Online Friends', names, 0x4eff8a));
+    return reply(null, nameListEmbeds('🟢 Online Friends', names, 0x4eff8a), 0,
+      [actionRow(button('🔄 Refresh', 'run:online:copy'), button('📄 Full view', 'run:online'))]);
   }
 
   const lines = online.map((f) => {
@@ -1132,7 +1236,8 @@ async function cmdOnline(discordUserId, copy) {
       0x4eff8a
     )
   );
-  return reply(null, embeds.slice(0, 10));
+  return reply(null, embeds.slice(0, 10), 0,
+    [actionRow(button('📋 Copy list', 'run:online:copy'), button('🔄 Refresh', 'run:online'))]);
 }
 
 // /friends
@@ -1143,7 +1248,8 @@ async function cmdFriends(discordUserId, copy) {
   // Plain copy-paste list of all friend names
   if (copy) {
     const names = all.map((f) => f.displayName).filter(Boolean).sort((a, b) => a.localeCompare(b));
-    return reply(null, nameListEmbeds('👥 All Friends', names, 0x9333ea));
+    return reply(null, nameListEmbeds('👥 All Friends', names, 0x9333ea), 0,
+      [actionRow(button('🔄 Refresh', 'run:friends:copy'), button('📄 Full view', 'run:friends'))]);
   }
 
   const online = all.filter((f) => f.location && f.location !== 'offline');
@@ -1160,7 +1266,8 @@ async function cmdFriends(discordUserId, copy) {
     (offLines.length ? offLines.join('\n') + extra : '_None_');
 
   const chunks = chunkLines(desc.split('\n'), 4000);
-  return reply(null, [embed('👥 All Friends (' + all.length + ')', chunks[0], 0x9333ea)]);
+  return reply(null, [embed('👥 All Friends (' + all.length + ')', chunks[0], 0x9333ea)], 0,
+    [actionRow(button('📋 Copy list', 'run:friends:copy'), button('🔄 Refresh', 'run:friends'))]);
 }
 
 // /friend <name>
@@ -1894,11 +2001,17 @@ export default {
       return await handleAutocomplete(interaction);
     }
 
-    // Handle slash commands.
-    // Every command is deferred: nearly all do network I/O (VRChat API and/or Firebase),
+    // Handle slash commands AND button/menu clicks.
+    // Everything is deferred: nearly all handlers do network I/O (VRChat API and/or Firebase),
     // and Discord kills the interaction if the initial response takes more than 3 seconds.
     // Deferring ACKs instantly, then we edit the (ephemeral) original with the real result.
-    if (interaction.type === APPLICATION_COMMAND) {
+    // A button/menu click is mapped to the same command handlers, so taps == typing.
+    if (interaction.type === APPLICATION_COMMAND || interaction.type === MESSAGE_COMPONENT) {
+      if (interaction.type === MESSAGE_COMPONENT) {
+        const mapped = mapComponent(interaction);
+        if (!mapped || !mapped.name) return deferEphemeral(); // unknown component — ack quietly
+        interaction.data = { name: mapped.name, options: mapped.options };
+      }
       const cmdName = interaction.data ? interaction.data.name : '';
       ctx.waitUntil((async () => {
         try {
@@ -1906,7 +2019,7 @@ export default {
           // Extract the message payload from the handler's Response
           const respBody = await result.clone().json();
           const d = respBody.data || {};
-          await followUp(interaction.token, env.DISCORD_APP_ID, { content: d.content, embeds: d.embeds });
+          await followUp(interaction.token, env.DISCORD_APP_ID, { content: d.content, embeds: d.embeds, components: d.components });
         } catch (e) {
           console.log('Deferred command error (' + cmdName + '): ' + e.message);
           await followUp(interaction.token, env.DISCORD_APP_ID, {
