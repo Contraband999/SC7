@@ -1,4 +1,4 @@
-// SC7 Discord Bot Worker — v2.4.0
+// SC7 Discord Bot Worker — v2.4.1
 // Cloudflare Worker that handles Discord slash commands for SC7.
 // Mirrors all SC7 web app controls via Discord interactions.
 //
@@ -16,6 +16,13 @@
 //   5. Run the /register-commands route once to register slash commands
 //
 // CHANGELOG:
+//   v2.4.1 — Added /refresh: deletes the bot's own past messages in the DM (best-effort, respects
+//            Discord rate limits) and shows the current version. Can't remove user messages or
+//            ephemeral replies — Discord API limitation.
+//            Added friend-name autocomplete on /friend and /world (suggests the user's friends from
+//            their cached snapshot; freeform typing still works).
+//            Added a `copy` option to /online and /friends → plain code-block list of names, one per
+//            line, for easy copy-paste.
 //   v2.4.0 — Reliability pass: defer ALL commands (fixes Discord "did not respond" 3s timeouts on
 //            friend/world/analytics calls); fix followUp so deferred success replies actually send;
 //            persist operator sessions in Firebase (sc7/discord-ops) so /oplogin survives isolate resets;
@@ -40,9 +47,9 @@
 //   v1.1.0 — Per-user VRChat login system
 //   v1.0.0 — Initial release
 
-const BOT_VERSION = '2.4.0';
+const BOT_VERSION = '2.4.1';
 const VRC_BASE = 'https://api.vrchat.cloud/api/1';
-const USER_AGENT = 'SC7-DiscordBot/2.4.0 (VRChat Activity Tracker; github.com/contraband999/SC7)';
+const USER_AGENT = 'SC7-DiscordBot/2.4.1 (VRChat Activity Tracker; github.com/contraband999/SC7)';
 const FIREBASE_BASE = 'https://device-scan-8898e-default-rtdb.firebaseio.com';
 const VRC_TIMEOUT = 10000; // 10s timeout for VRC API calls
 const RATE_LIMIT_MS = 3000; // 3s cooldown between commands per user
@@ -55,11 +62,13 @@ function b64Encode(str) {
 // Discord interaction types
 const PING = 1;
 const APPLICATION_COMMAND = 2;
+const APPLICATION_COMMAND_AUTOCOMPLETE = 4;
 
 // Discord response types
 const PONG = 1;
 const CHANNEL_MESSAGE = 4;
 const DEFERRED_CHANNEL_MESSAGE = 5;
+const AUTOCOMPLETE_RESULT = 8;
 
 // Ephemeral flag — message only visible to the invoking user
 const EPHEMERAL = 64;
@@ -69,6 +78,10 @@ const COMMANDS = [
   {
     name: 'help',
     description: 'Show all available bot commands',
+  },
+  {
+    name: 'howto',
+    description: 'Detailed guide — learn what every command does and how to use them',
   },
   {
     name: 'login',
@@ -103,20 +116,22 @@ const COMMANDS = [
   {
     name: 'online',
     description: 'Show which VRChat friends are currently online',
+    options: [{ name: 'copy', description: 'Plain copy-paste list of names only', type: 5, required: false }],
   },
   {
     name: 'friends',
     description: 'Show all VRChat friends with their current status',
+    options: [{ name: 'copy', description: 'Plain copy-paste list of names only', type: 5, required: false }],
   },
   {
     name: 'friend',
     description: 'Get detailed info about a specific friend',
-    options: [{ name: 'name', description: 'Friend display name (partial match)', type: 3, required: true }],
+    options: [{ name: 'name', description: 'Pick a friend (or type a name)', type: 3, required: true, autocomplete: true }],
   },
   {
     name: 'world',
     description: 'See what world a friend is in',
-    options: [{ name: 'name', description: 'Friend display name (partial match)', type: 3, required: true }],
+    options: [{ name: 'name', description: 'Pick a friend (or type a name)', type: 3, required: true, autocomplete: true }],
   },
   {
     name: 'activity',
@@ -173,6 +188,10 @@ const COMMANDS = [
   {
     name: 'status',
     description: 'SC7 system status and bot info',
+  },
+  {
+    name: 'refresh',
+    description: "Clear the bot's messages in this DM and reload the current version",
   },
   {
     name: 'oplogin',
@@ -512,6 +531,43 @@ async function isServerMember(userId, env) {
   }
 }
 
+// Autocomplete for /friend and /world — returns up to 25 friend-name suggestions
+// drawn from the user's cached snapshot (fast; a single Firebase read). The user can
+// still type any name freely; these are just suggestions.
+async function handleAutocomplete(interaction) {
+  const discordUserId = interaction.member ? interaction.member.user.id : (interaction.user ? interaction.user.id : null);
+  const options = (interaction.data && interaction.data.options) || [];
+  const focused = options.find((o) => o && o.focused) || options.find((o) => o && o.name === 'name') || options[0];
+  const query = (focused && typeof focused.value === 'string' ? focused.value : '').toLowerCase().trim();
+
+  let choices = [];
+  if (discordUserId) {
+    try {
+      const snapshot = await fbGet('sc7/snapshots/' + discordUserId);
+      if (snapshot && typeof snapshot === 'object') {
+        // Collect unique display names
+        const seen = new Set();
+        const names = [];
+        for (const f of Object.values(snapshot)) {
+          const n = f && f.name ? String(f.name) : '';
+          if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); names.push(n); }
+        }
+        let matches = query ? names.filter((n) => n.toLowerCase().includes(query)) : names;
+        // Prefix matches first, then alphabetical
+        matches.sort((a, b) => {
+          const ap = a.toLowerCase().startsWith(query) ? 0 : 1;
+          const bp = b.toLowerCase().startsWith(query) ? 0 : 1;
+          return ap !== bp ? ap - bp : a.localeCompare(b);
+        });
+        choices = matches.slice(0, 25).map((n) => ({ name: n.slice(0, 100), value: n.slice(0, 100) }));
+      }
+    } catch (e) {
+      console.log('autocomplete error: ' + e.message);
+    }
+  }
+  return jsonResp({ type: AUTOCOMPLETE_RESULT, data: { choices } });
+}
+
 // ── Command handlers ──
 async function handleCommand(interaction, env) {
   const { name } = interaction.data;
@@ -522,8 +578,8 @@ async function handleCommand(interaction, env) {
   const discordUserId = interaction.member ? interaction.member.user.id : (interaction.user ? interaction.user.id : null);
   const isGuild = !!interaction.guild_id; // true if used in a server, false if DM
 
-  // DM-only enforcement — only /help works in servers
-  if (isGuild && name !== 'help') {
+  // DM-only enforcement — only /help and /howto work in servers
+  if (isGuild && name !== 'help' && name !== 'howto') {
     return ephemeralReply(null, [embed(
       '🔒 DMs Only',
       'This bot works in **Direct Messages** only.\n\nSend me a DM and use your commands there — it\'s private and secure.\n\n💡 Right-click (or long-press) my name → **Message** to start.',
@@ -532,7 +588,7 @@ async function handleCommand(interaction, env) {
   }
 
   // Server membership gate — must be in the home server to use any command in DMs
-  if (!isGuild && name !== 'help') {
+  if (!isGuild && name !== 'help' && name !== 'howto') {
     const isMember = await isServerMember(discordUserId, env);
     if (!isMember) {
       return ephemeralReply(null, [embed(
@@ -543,8 +599,8 @@ async function handleCommand(interaction, env) {
     }
   }
 
-  // Rate limit check (exempt help/status/whoami)
-  if (!['help', 'status', 'whoami', 'oplogin', 'oplogout'].includes(name)) {
+  // Rate limit check (exempt help/howto/status/whoami)
+  if (!['help', 'howto', 'status', 'whoami', 'oplogin', 'oplogout'].includes(name)) {
     if (!checkRateLimit(discordUserId)) {
       return ephemeralReply(null, [embed('⏳ Slow Down', 'Please wait a few seconds between commands.', 0xfbbf24)]);
     }
@@ -559,6 +615,8 @@ async function handleCommand(interaction, env) {
     switch (name) {
       case 'help':
         return await cmdHelp(isGuild, discordUserId);
+      case 'howto':
+        return cmdHowto();
       case 'oplogin':
         return await cmdOpLogin(discordUserId, opts.code, env);
       case 'oplogout':
@@ -576,9 +634,9 @@ async function handleCommand(interaction, env) {
       case 'whoami':
         return await cmdWhoami(discordUserId);
       case 'online':
-        return await cmdOnline(discordUserId);
+        return await cmdOnline(discordUserId, opts.copy);
       case 'friends':
-        return await cmdFriends(discordUserId);
+        return await cmdFriends(discordUserId, opts.copy);
       case 'friend':
         return await cmdFriend(opts.name, discordUserId);
       case 'world':
@@ -605,6 +663,8 @@ async function handleCommand(interaction, env) {
         return await cmdSessions();
       case 'status':
         return await cmdStatus(discordUserId);
+      case 'refresh':
+        return await cmdRefresh(interaction, env);
       default:
         return reply('Unknown command. Use `/help` to see available commands.');
     }
@@ -701,6 +761,7 @@ async function cmdHelp(isGuild, discordUserId) {
       name: '🛠️ General',
       value: [
         '`/status` — Bot & system info',
+        '`/refresh` — Clear my messages here & reload version',
         '`/help` — This message',
         '`/oplogin <code>` — Operator login',
       ].join('\n'),
@@ -737,6 +798,61 @@ async function cmdHelp(isGuild, discordUserId) {
     sections
   );
   return reply(null, [e]);
+}
+
+// /howto — detailed teaching guide for every command. Pure text, works anywhere.
+function cmdHowto() {
+  const fields = [
+    {
+      name: '1️⃣ First: link your VRChat account',
+      value:
+        'Everything runs off your own VRChat account, linked privately to your Discord ID.\n' +
+        '• `/login <username> <password>` — start linking. **Always do this in a DM with me.**\n' +
+        '• If VRChat asks for a 2FA code, I\'ll say so — check your email/authenticator and run `/verify <code>`.\n' +
+        '• If VRChat blocks the login ("too many places"), open vrchat.com in a browser, copy your `auth` cookie, and use `/session <cookie>` instead.\n' +
+        '• Your password is **never stored** — only a session cookie is kept so I can refresh friends for you.',
+    },
+    {
+      name: '2️⃣ See who\'s around',
+      value:
+        '• `/online` — friends online right now, with status and where they are.\n' +
+        '• `/friends` — everyone, split into Online and Offline.\n' +
+        '• Add `copy: True` to `/online` or `/friends` to get a plain **copy-paste list** of just names, one per line.\n' +
+        '• `/friend <name>` — full details on one friend (status, platform, trust, bio). Start typing and **pick from the list** that pops up.\n' +
+        '• `/world <name>` — what world a friend is in (same pick-from-list).',
+    },
+    {
+      name: '3️⃣ Track activity',
+      value:
+        '• `/activity [count]` — recent friend events (came online, changed world, status changes…). Default 10, or pass a number.\n' +
+        '• I also log activity in the background every minute once you\'re linked, so the history fills in even when you\'re not looking.',
+    },
+    {
+      name: '4️⃣ Your account & housekeeping',
+      value:
+        '• `/whoami` — which VRChat account is linked to you.\n' +
+        '• `/status` — bot version and connection health.\n' +
+        '• `/refresh` — clears my past messages in this DM and reloads the version (I can only delete **my own** messages).\n' +
+        '• `/logout` — unlink your VRChat account.\n' +
+        '• `/help` — the short command list. `/howto` — this guide.',
+    },
+    {
+      name: '5️⃣ Operator commands (admins only)',
+      value:
+        'Locked until you authenticate with `/oplogin <code>` (lasts 4 hours).\n' +
+        '• `/codes`, `/addcode <code> <nick>`, `/removecode <code>` — manage SC7 web-app access codes.\n' +
+        '• `/bans`, `/ban <user> [reason]`, `/unban <user>` — ban/unban a VRChat user (enforced on the site).\n' +
+        '• `/logs` — recent site access log. `/sessions` — active sessions. `/oplogout` — end operator session.',
+    },
+    {
+      name: '💡 Good to know',
+      value:
+        '• I only work in **DMs** (except `/help` and `/howto`), and you must be a member of the SC7 server.\n' +
+        '• Most replies are **ephemeral** — only you see them, and they clear when you reload Discord.\n' +
+        '• Wait a second or two between commands (there\'s a small rate limit).',
+    },
+  ];
+  return reply(null, [embed('📖 SC7 Bot — How To Use', 'A full walkthrough of everything I can do. Start at step 1 if you haven\'t linked yet.', 0x9333ea, fields)]);
 }
 
 // /login — EPHEMERAL so credentials aren't visible in the channel
@@ -984,10 +1100,16 @@ async function cmdWhoami(discordUserId) {
 }
 
 // /online
-async function cmdOnline(discordUserId) {
+async function cmdOnline(discordUserId, copy) {
   const cookie = await vrcLogin(discordUserId);
   const online = await vrcFetchFriends(cookie, false);
   if (!online.length) return reply(null, [embed('🟢 Online Friends', 'No friends currently online.', 0x666666)]);
+
+  // Plain copy-paste list of names only
+  if (copy) {
+    const names = online.map((f) => f.displayName).filter(Boolean).sort((a, b) => a.localeCompare(b));
+    return reply(null, nameListEmbeds('🟢 Online Friends', names, 0x4eff8a));
+  }
 
   const lines = online.map((f) => {
     const status = f.status || 'online';
@@ -1014,9 +1136,16 @@ async function cmdOnline(discordUserId) {
 }
 
 // /friends
-async function cmdFriends(discordUserId) {
+async function cmdFriends(discordUserId, copy) {
   const cookie = await vrcLogin(discordUserId);
   const all = await getAllFriends(cookie);
+
+  // Plain copy-paste list of all friend names
+  if (copy) {
+    const names = all.map((f) => f.displayName).filter(Boolean).sort((a, b) => a.localeCompare(b));
+    return reply(null, nameListEmbeds('👥 All Friends', names, 0x9333ea));
+  }
+
   const online = all.filter((f) => f.location && f.location !== 'offline');
   const offline = all.filter((f) => !f.location || f.location === 'offline');
 
@@ -1348,7 +1477,65 @@ async function cmdStatus(discordUserId) {
   return reply(null, [embed('⚙️ SC7 Bot Status', 'All systems operational.', 0x9333ea, fields)]);
 }
 
+// /refresh — delete the bot's own past messages in this DM, then show the current version.
+// Discord only lets a bot delete its OWN messages; the user's messages and ephemeral replies
+// (including this confirmation) can't be removed via the API.
+async function cmdRefresh(interaction, env) {
+  const channelId = interaction.channel_id || (interaction.channel && interaction.channel.id) || null;
+  const appId = env.DISCORD_APP_ID;
+  let deleted = 0;
+  let scanned = 0;
+  if (channelId && env.DISCORD_BOT_TOKEN) {
+    const authHeaders = { Authorization: 'Bot ' + env.DISCORD_BOT_TOKEN };
+    try {
+      // Fetch recent channel history (DMs can't bulk-delete, so we delete one by one)
+      const r = await fetch('https://discord.com/api/v10/channels/' + channelId + '/messages?limit=100', { headers: authHeaders });
+      if (r.ok) {
+        const msgs = await r.json();
+        scanned = Array.isArray(msgs) ? msgs.length : 0;
+        const mine = (Array.isArray(msgs) ? msgs : []).filter((m) => m && m.author && (m.author.id === appId || m.author.bot === true));
+        for (const m of mine) {
+          const delUrl = 'https://discord.com/api/v10/channels/' + channelId + '/messages/' + m.id;
+          let dr = await fetch(delUrl, { method: 'DELETE', headers: authHeaders });
+          if (dr.status === 429) {
+            const info = await dr.json().catch(() => ({}));
+            await new Promise((res) => setTimeout(res, Math.ceil(((info && info.retry_after) || 1) * 1000) + 100));
+            dr = await fetch(delUrl, { method: 'DELETE', headers: authHeaders });
+          }
+          if (dr.ok || dr.status === 204) deleted++;
+        }
+      }
+    } catch (e) {
+      console.log('refresh error: ' + e.message);
+    }
+  }
+
+  const note = deleted > 0
+    ? 'Cleared **' + deleted + '** of my past messages from this DM.'
+    : (channelId ? "No older messages of mine to clear here." : "Couldn't access this channel to clear messages.");
+  return reply(null, [embed(
+    '🔄 Refreshed',
+    note + '\n\n**SC7 Bot** reloaded — running **v' + BOT_VERSION + '**.\nType `/help` for commands.' +
+      '\n\n_I can only delete my own messages; your messages and ephemeral replies (like this one) stay._',
+    0x4eff8a,
+  )]);
+}
+
 // ── Utility ──
+// Render a plain list of names as code-block embed(s) — one name per line, no icons,
+// so it's easy to select/copy. Discord shows a copy button on the code block (desktop).
+function nameListEmbeds(titleBase, names, color) {
+  if (!names.length) return [embed(titleBase, '_None_', color)];
+  const chunks = chunkLines(names, 3800);
+  return chunks.slice(0, 10).map((chunk, i) =>
+    embed(
+      titleBase + ' (' + names.length + ')' + (chunks.length > 1 ? ' [' + (i + 1) + '/' + chunks.length + ']' : ''),
+      '```\n' + chunk + '\n```',
+      color
+    )
+  );
+}
+
 function chunkLines(lines, maxLen) {
   const linesArr = Array.isArray(lines) ? lines : lines.split('\n');
   const chunks = [];
@@ -1699,6 +1886,12 @@ export default {
     // Handle PING (Discord verification handshake)
     if (interaction.type === PING) {
       return jsonResp({ type: PONG });
+    }
+
+    // Autocomplete — suggest the user's friends as they type /friend or /world.
+    // Must answer within 3s and cannot be deferred, so it reads the cached snapshot only.
+    if (interaction.type === APPLICATION_COMMAND_AUTOCOMPLETE) {
+      return await handleAutocomplete(interaction);
     }
 
     // Handle slash commands.
